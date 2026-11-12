@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>منصة رؤيا لحجز تذاكر السفر</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="/css/style-rtl.css">
+</head>
+<body>
+    <header class="main-header">
+        <div class="container header-container">
+            <div class="brand-section">
+                <a href="/" class="brand-logo">
+                    <i class="fa-solid fa-bus"></i> رؤيا <span>بوكينج</span>
+                </a>
+            </div>
+
+            <!-- روابط التنقل -->
+            <nav>
+                <ul class="nav-links">
+                    <li><a href="/">الرحلات المتاحة</a></li>
+                    
+                    <% if (currentUser) { %>
+                        <% if (currentUser.role === 'client') { %>
+                            <li><a href="/my-bookings">حجوزاتي</a></li>
+                        <% } else if (currentUser.role === 'provider') { %>
+                            <li><a href="/provider">لوحة المزود</a></li>
+                            <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ إضافة رحلة</a></li>
+                        <% } else if (currentUser.role === 'admin') { %>
+                            <li><a href="/admin">لوحة الإدارة</a></li>
+                            <li><a href="/admin/bookings">سجل الحجوزات</a></li>
+                        <% } %>
+                    <% } %>
+                </ul>
+            </nav>
+
+            <!-- قسم الحساب -->
+            <div class="auth-nav">
+                <% if (currentUser) { %>
+                    <div class="user-profile">
+                        <span class="user-name"><%= currentUser.name %></span>
+                        <% if (currentUser.role === 'client') { %>
+                            <span class="role-pill role-client">مسافر</span>
+                        <% } else if (currentUser.role === 'provider') { %>
+                            <span class="role-pill role-provider"><%= currentUser.company_name || 'مزود خدمة' %></span>
+                        <% } else if (currentUser.role === 'admin') { %>
+                            <span class="role-pill role-admin">مدير المنصة</span>
+                        <% } %>
+                    </div>
+                    <form action="/logout" method="POST" style="display:inline;">
+                        <button type="submit" class="btn btn-secondary btn-sm">تسجيل الخروج</button>
+                    </form>
+                <% } else { %>
+                    <a href="/login" class="btn btn-secondary btn-sm">تسجيل الدخول</a>
+                    <a href="/register" class="btn btn-primary btn-sm">إنشاء حساب</a>
+                <% } %>
+            </div>
+        </div>
+    </header>
+
+    <main class="container" style="flex: 1; padding: 20px 0;">
+        <% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+            <div class="alert alert-danger">
+                <span><%= errorMsg %></span>
+            </div>
+        <% } %>
+        <% if (typeof successMsg !== 'undefined' && successMsg) { %>
+            <div class="alert alert-success">
+                <span><%= successMsg %></span>
+            </div>
+        <% } %>

@@ -1,0 +1,102 @@
+<%- include('../partials/header') %>
+
+<section class="hero">
+    <div class="container">
+        <h1>سافر براحة مع رؤيا بوكينج</h1>
+        <p>البحث عن رحلات السفر الداخلي وحجز المقاعد بكل سهولة</p>
+    </div>
+</section>
+
+<!-- نموذج البحث -->
+<div class="search-card">
+    <form action="/" method="GET" class="search-form">
+        <div class="form-group">
+            <label for="origin">محطة الانطلاق:</label>
+            <input type="text" id="origin" name="origin" class="form-control" placeholder="مثال: طرابلس" value="<%= search.origin || '' %>">
+        </div>
+
+        <div class="form-group">
+            <label for="destination">الوجهة المقصودة:</label>
+            <input type="text" id="destination" name="destination" class="form-control" placeholder="مثال: بنغازي" value="<%= search.destination || '' %>">
+        </div>
+
+        <button type="submit" class="btn btn-primary">بحث</button>
+        <% if (search.origin || search.destination) { %>
+            <a href="/" class="btn btn-secondary">إلغاء التصفية</a>
+        <% } %>
+    </form>
+</div>
+
+<!-- قائمة الرحلات المتوفرة -->
+<div class="section-title">
+    <h2>الرحلات المتاحة حالياً</h2>
+    <span style="font-size: 0.9rem; color: #6b7280;">عدد الرحلات: <%= trips.length %></span>
+</div>
+
+<% if (trips.length === 0) { %>
+    <div style="background: white; border: 1px dashed #d1d5db; border-radius: 4px; padding: 30px; text-align: center; color: #6b7280;">
+        <p style="margin-bottom: 10px;">لا توجد أي رحلات مطابقة لمعايير البحث حالياً.</p>
+        <a href="/" class="btn btn-secondary btn-sm">عرض كافة الرحلات</a>
+    </div>
+<% } else { %>
+    <div class="trips-grid">
+        <% trips.forEach(function(trip) { %>
+            <div class="trip-card">
+                <div class="trip-header">
+                    <div class="trip-route">
+                        <span><%= trip.origin %></span>
+                        <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i>
+                        <span><%= trip.destination %></span>
+                    </div>
+                    <span style="font-size: 0.8rem; background: #e5e7eb; color: #374151; padding: 2px 6px; border-radius: 3px;">
+                        <%= trip.trip_number %>
+                    </span>
+                </div>
+
+                <div class="trip-body">
+                    <div class="trip-info-row">
+                        <span>الشركة الناقلة:</span>
+                        <strong><%= trip.company_name %></strong>
+                    </div>
+
+                    <% if (trip.model_name) { %>
+                        <div class="trip-info-row">
+                            <span>الحافلة:</span>
+                            <span><%= trip.model_name %></span>
+                        </div>
+                    <% } %>
+
+                    <div class="trip-info-row">
+                        <span>الموعد:</span>
+                        <strong>
+                            <%= new Date(trip.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %> 
+                            - 
+                            <%= new Date(trip.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>
+                        </strong>
+                    </div>
+
+                    <div class="trip-price-row">
+                        <div class="trip-price">
+                            <%= trip.price %> <small style="font-size: 0.8rem; font-weight: normal; color: #6b7280;">د.ل / للمقعد</small>
+                        </div>
+                        <% if (trip.available_seats > 0) { %>
+                            <span class="seats-badge available">متبقي <%= trip.available_seats %> مقعد</span>
+                        <% } else { %>
+                            <span class="seats-badge empty">مكتملة</span>
+                        <% } %>
+                    </div>
+                </div>
+
+                <div class="trip-footer">
+                    <% if (trip.available_seats > 0) { %>
+                        <a href="/book/<%= trip.id %>" class="btn btn-primary btn-block">حجز تذكرة</a>
+                    <% } else { %>
+                        <button class="btn btn-block btn-disabled" disabled>الرحلة ممتلئة</button>
+                    <% } %>
+                </div>
+            </div>
+        <% }); %>
+    </div>
+<% } %>
+
+<%- include('../partials/footer') %>

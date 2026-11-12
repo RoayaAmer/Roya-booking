@@ -1,0 +1,83 @@
+<%- include('../partials/header') %>
+
+<div style="max-width: 600px; margin: 20px auto;">
+    <div style="margin-bottom: 15px;">
+        <a href="/provider" class="btn btn-secondary btn-sm">العودة للوحة المزود</a>
+    </div>
+
+    <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px;">
+        <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
+            جدولة رحلة جديدة
+        </h2>
+
+        <form action="/provider/add-trip" method="POST" class="auth-form">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label for="origin">محطة الانطلاق (من):</label>
+                    <input type="text" id="origin" name="origin" class="form-control" placeholder="مثال: طرابلس" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="destination">الوجهة المقصودة (إلى):</label>
+                    <input type="text" id="destination" name="destination" class="form-control" placeholder="مثال: بنغازي" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="vehicle_id">الحافلة المخصصة:</label>
+                <select id="vehicle_id" name="vehicle_id" class="form-control">
+                    <% if (vehicles.length > 0) { %>
+                        <% vehicles.forEach(function(v) { %>
+                            <option value="<%= v.id %>" data-capacity="<%= v.capacity %>">
+                                <%= v.model_name %> (لوحة: <%= v.plate_number %> - سعة <%= v.capacity %> مقعد)
+                            </option>
+                        <% }); %>
+                    <% } else { %>
+                        <option value="">حافلة عامة (30 مقعد)</option>
+                    <% } %>
+                </select>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label for="departure_time">تاريخ ووقت الانطلاق:</label>
+                    <input type="datetime-local" id="departure_time" name="departure_time" class="form-control" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="arrival_time">تاريخ ووقت الوصول التقريبي:</label>
+                    <input type="datetime-local" id="arrival_time" name="arrival_time" class="form-control">
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label for="price">سعر التذكرة للمقعد (د.ل):</label>
+                    <input type="number" step="0.5" min="1" id="price" name="price" class="form-control" placeholder="35.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="total_seats">إجمالي عدد المقاعد:</label>
+                    <input type="number" min="1" max="100" id="total_seats" name="total_seats" class="form-control" value="30" required>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 10px;">نشر الرحلة</button>
+        </form>
+    </div>
+</div>
+
+<script>
+    const vehicleSelect = document.getElementById('vehicle_id');
+    const totalSeatsInput = document.getElementById('total_seats');
+
+    vehicleSelect.addEventListener('change', () => {
+        const selectedOption = vehicleSelect.options[vehicleSelect.selectedIndex];
+        const capacity = selectedOption.getAttribute('data-capacity');
+        if (capacity) {
+            totalSeatsInput.value = capacity;
+        }
+    });
+</script>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,107 @@
+<%- include('../partials/header') %>
+
+<div class="auth-wrapper" style="max-width: 520px;">
+    <div class="auth-header">
+        <h2>إنشاء حساب جديد</h2>
+        <p>انضم إلى منصة رؤيا لحجز الرحلات أو تقديم خدمات السفر</p>
+    </div>
+
+    <form action="/register" method="POST" class="auth-form" id="registerForm">
+        <div class="form-group">
+            <label for="role">نوع الحساب:</label>
+            <select id="role" name="role" class="form-control" required>
+                <option value="client" selected>مسافر (حجز تذاكر وإدارة الحجوزات)</option>
+                <option value="provider">مزود خدمة / شركة نقل (إدارة أسطول ورحلات وتذاكر)</option>
+            </select>
+        </div>
+
+        <!-- حقول إضافية خاصة بشركة النقل -->
+        <div id="providerFields" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 15px; margin-bottom: 5px;">
+            <h4 style="font-size: 1rem; color: #1e40af; margin-bottom: 10px;">بيانات شركة / وكالة النقل:</h4>
+
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="company_name">اسم الشركة أو الوكالة:</label>
+                <input type="text" id="company_name" name="company_name" class="form-control" placeholder="مثال: شركة البراق للنقل والسياحة">
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div class="form-group">
+                    <label for="license_number">رقم السجل التجاري / الترخيص:</label>
+                    <input type="text" id="license_number" name="license_number" class="form-control" placeholder="CR-2026-XXXX">
+                </div>
+
+                <div class="form-group">
+                    <label for="city">المدينة:</label>
+                    <input type="text" id="city" name="city" class="form-control" placeholder="مثال: طرابلس">
+                </div>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 10px;">
+                <label for="address">العنوان:</label>
+                <input type="text" id="address" name="address" class="form-control" placeholder="الشارع أو المنطقة">
+            </div>
+
+            <div class="form-group">
+                <label for="company_phone">هاتف خدمة عملاء الشركة:</label>
+                <input type="tel" id="company_phone" name="company_phone" class="form-control" placeholder="021XXXXXXX">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="name" id="nameLabel">الاسم الكامل للمسافر:</label>
+            <input type="text" id="name" name="name" class="form-control" placeholder="الاسم الثلاثي" required>
+        </div>
+
+        <div class="form-group">
+            <label for="email">البريد الإلكتروني:</label>
+            <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com" required>
+        </div>
+
+        <div class="form-group">
+            <label for="phone">رقم الهاتف:</label>
+            <input type="tel" id="phone" name="phone" class="form-control" placeholder="09XXXXXXXX" required>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="form-group">
+                <label for="password">كلمة المرور:</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="6 أحرف على الأقل" minlength="6" required>
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password">تأكيد كلمة المرور:</label>
+                <input type="password" id="confirm_password" name="confirm_password" class="form-control" placeholder="أعد إدخال كلمة المرور" minlength="6" required>
+            </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-block" style="margin-top: 10px;">تسجيل الحساب</button>
+    </form>
+
+    <div class="auth-footer">
+        لديك حساب بالفعل؟ <a href="/login">تسجيل الدخول</a>
+    </div>
+</div>
+
+<script>
+    const roleSelect = document.getElementById('role');
+    const providerFields = document.getElementById('providerFields');
+    const nameLabel = document.getElementById('nameLabel');
+
+    roleSelect.addEventListener('change', () => {
+        if (roleSelect.value === 'provider') {
+            providerFields.style.display = 'block';
+            nameLabel.innerText = 'اسم ممثل الشركة / مدير الحساب:';
+            document.getElementById('company_name').required = true;
+            document.getElementById('license_number').required = true;
+            document.getElementById('city').required = true;
+        } else {
+            providerFields.style.display = 'none';
+            nameLabel.innerText = 'الاسم الكامل للمسافر:';
+            document.getElementById('company_name').required = false;
+            document.getElementById('license_number').required = false;
+            document.getElementById('city').required = false;
+        }
+    });
+</script>
+
+<%- include('../partials/footer') %>

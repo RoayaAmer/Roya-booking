@@ -1,0 +1,57 @@
+<%- include('../partials/header') %>
+
+<div style="max-width: 580px; margin: 25px auto; text-align: center;">
+    <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 30px 20px;">
+        <div style="font-size: 2.2rem; color: #15803d; margin-bottom: 15px;">
+            <i class="fa-solid fa-circle-check"></i>
+        </div>
+
+        <h2 style="font-size: 1.5rem; color: #1f2937; margin-bottom: 6px;">تم تأكيد حجزك بنجاح!</h2>
+        <p style="color: #6b7280; margin-bottom: 20px;">تم إصدار تذكرتك وتسجيل بيانات الحجز في النظام.</p>
+
+        <!-- تفاصيل تذكرة الحجز -->
+        <div style="background: #f9fafb; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 15px; text-align: right; margin-bottom: 25px; font-size: 0.95rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+                <span style="color: #6b7280;">رقم الحجز المرجعي:</span>
+                <strong style="color: #1e40af;"><%= bookingReference %></strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span style="color: #6b7280;">المسار:</span>
+                <strong><%= trip.origin %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= trip.destination %></strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span style="color: #6b7280;">الشركة المشغلة:</span>
+                <strong><%= trip.company_name %></strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span style="color: #6b7280;">اسم المسافر:</span>
+                <strong><%= passengerName %></strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span style="color: #6b7280;">موعد الرحلة:</span>
+                <strong><%= new Date(trip.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <span style="color: #6b7280;">عدد المقاعد:</span>
+                <strong><%= seats %> مقعد</strong>
+            </div>
+
+            <div style="display: flex; justify-content: space-between; margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 8px; font-size: 1.1rem;">
+                <span style="font-weight: bold;">المبلغ الإجمالي:</span>
+                <strong style="color: #15803d;"><%= totalPrice %> د.ل</strong>
+            </div>
+        </div>
+
+        <div style="display: flex; gap: 10px; justify-content: center;">
+            <a href="/my-bookings" class="btn btn-primary">عرض حجوزاتي</a>
+            <a href="/" class="btn btn-secondary">العودة للرئيسية</a>
+        </div>
+    </div>
+</div>
+
+<%- include('../partials/footer') %>

@@ -1,0 +1,15 @@
+<%- include('partials/header') %>
+
+<div style="max-width: 500px; margin: 30px auto; text-align: center; background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px 20px;">
+    <h2 style="font-size: 1.4rem; color: #dc2626; margin-bottom: 10px;">تنبيه</h2>
+    <p style="font-size: 1rem; color: #4b5563; margin-bottom: 20px; line-height: 1.6;">
+        <%= message || 'حدث خطأ غير متوقع أثناء معالجة طلبك.' %>
+    </p>
+
+    <div style="display: flex; gap: 8px; justify-content: center;">
+        <a href="/" class="btn btn-primary">العودة للرئيسية</a>
+        <a href="javascript:history.back()" class="btn btn-secondary">الصفحة السابقة</a>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

@@ -1,0 +1,124 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>لوحة القيادة الإدارية المركزية</h2>
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal;">
+            مرحباً بك <strong><%= currentUser.name %></strong> — مؤشرات الأداء والعمليات لكافة الوكالات
+        </p>
+    </div>
+    <a href="/admin/bookings" class="btn btn-secondary btn-sm">سجل الحجوزات الكامل</a>
+</div>
+
+<!-- إحصائيات النظام الشاملة -->
+<div class="dashboard-stats">
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= stats.total_bookings %></h3>
+            <p>إجمالي الحجوزات</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= parseFloat(stats.total_revenue || 0).toFixed(2) %> د.ل</h3>
+            <p>إجمالي المبيعات المؤكدة</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= stats.total_providers %></h3>
+            <p>شركات ومكاتب النقل</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= stats.total_trips %></h3>
+            <p>إجمالي الرحلات في المنظومة</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= stats.total_clients %></h3>
+            <p>المسافرين المسجلين</p>
+        </div>
+    </div>
+</div>
+
+<div class="section-title">
+    <h3>أحدث الحجوزات عبر المنصة</h3>
+    <a href="/admin/bookings" style="font-size: 0.85rem; color: #2563eb; text-decoration: none;">
+        عرض الكل <i class="fa-solid fa-arrow-left"></i>
+    </a>
+</div>
+
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>رقم الحجز</th>
+                <th>المسافر</th>
+                <th>الشركة المشغلة</th>
+                <th>المسار</th>
+                <th>المقاعد</th>
+                <th>المبلغ</th>
+                <th>التاريخ</th>
+                <th>الحالة</th>
+                <th>معالجة الحالة / حل النزاع</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (bookings.length === 0) { %>
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 25px; color: #6b7280;">
+                        لا توجد أي حجوزات في النظام حالياً.
+                    </td>
+                </tr>
+            <% } %>
+
+            <% bookings.forEach(function(b) { %>
+                <tr>
+                    <td><strong><%= b.booking_reference %></strong></td>
+                    <td>
+                        <div><strong><%= b.client_name %></strong></div>
+                        <small style="color: #6b7280;"><%= b.client_email %></small>
+                    </td>
+                    <td><%= b.company_name %></td>
+                    <td>
+                        <strong><%= b.origin %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination %></strong>
+                    </td>
+                    <td><%= b.seats_count %></td>
+                    <td><strong style="color: #15803d;"><%= b.total_price %> د.ل</strong></td>
+                    <td><%= new Date(b.booking_date).toLocaleDateString('ar-LY') %></td>
+                    <td>
+                        <% if (b.status === 'confirmed') { %>
+                            <span class="badge badge-confirmed">مؤكد</span>
+                        <% } else if (b.status === 'cancelled') { %>
+                            <span class="badge badge-cancelled">ملغي</span>
+                        <% } else if (b.status === 'disputed') { %>
+                            <span class="badge badge-disputed">نزاع</span>
+                        <% } else if (b.status === 'resolved') { %>
+                            <span class="badge badge-resolved">محلول</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <form action="/admin/bookings/update-status/<%= b.id %>" method="POST" style="display:flex; gap: 4px; align-items:center;">
+                            <select name="status" class="form-control" style="padding: 4px; font-size: 0.85rem; width: auto;">
+                                <option value="confirmed" <%= b.status === 'confirmed' ? 'selected' : '' %>>مؤكد</option>
+                                <option value="cancelled" <%= b.status === 'cancelled' ? 'selected' : '' %>>إلغاء</option>
+                                <option value="disputed" <%= b.status === 'disputed' ? 'selected' : '' %>>نزاع</option>
+                                <option value="resolved" <%= b.status === 'resolved' ? 'selected' : '' %>>محلول</option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 3px 8px;">حفظ</button>
+                        </form>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>
