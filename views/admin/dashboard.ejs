@@ -7,7 +7,10 @@
             مرحباً بك <strong><%= currentUser.name %></strong> — مؤشرات حركة الطيران ومبيعات التذاكر لكافة الشركات
         </p>
     </div>
-    <a href="/admin/bookings" class="btn btn-secondary btn-sm">سجل التذاكر والحجوزات الكامل</a>
+    <div style="display: flex; gap: 8px;">
+        <a href="/admin/providers" class="btn btn-primary btn-sm">إدارة شركات الطيران</a>
+        <a href="/admin/bookings" class="btn btn-secondary btn-sm">سجل التذاكر والحجوزات</a>
+    </div>
 </div>
 
 <!-- إحصائيات حركة الطيران الشاملة -->

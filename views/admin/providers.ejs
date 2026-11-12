@@ -1,0 +1,118 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>إدارة شركات الطيران والمشغلين الجويين</h2>
+        <p style="font-size: 0.9rem; color: #64748b; font-weight: normal;">
+            متابعة تراخيص شركات الطيران، أسطول الطائرات، وحالة الاعتماد في المنصة
+        </p>
+    </div>
+    <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة الإحصائيات</a>
+</div>
+
+<!-- إحصائيات سريعة للشركات -->
+<div class="dashboard-stats">
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= providers.length %></h3>
+            <p>إجمالي شركات الطيران</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= providers.filter(p => p.status === 'active').length %></h3>
+            <p>الشركات النشطة والمصرح لها</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= providers.reduce((acc, p) => acc + parseInt(p.aircraft_count || 0), 0) %></h3>
+            <p>إجمالي أسطول الطائرات</p>
+        </div>
+    </div>
+
+    <div class="stat-card">
+        <div class="stat-details">
+            <h3><%= providers.reduce((acc, p) => acc + parseInt(p.flights_count || 0), 0) %></h3>
+            <p>إجمالي الرحلات الجوية المسجلة</p>
+        </div>
+    </div>
+</div>
+
+<!-- جدول شركات الطيران -->
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>شركة الطيران</th>
+                <th>رمز IATA</th>
+                <th>رخصة المشغل (AOC)</th>
+                <th>المطار الرئيسي</th>
+                <th>الهاتف والبريد</th>
+                <th>الأسطول</th>
+                <th>الرحلات المجدولة</th>
+                <th>حالة الاعتماد</th>
+                <th>إدارة الترخيص</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (providers.length === 0) { %>
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 25px; color: #64748b;">
+                        لا توجد شركات طيران مسجلة حالياً.
+                    </td>
+                </tr>
+            <% } %>
+
+            <% providers.forEach(function(prov) { %>
+                <tr>
+                    <td>
+                        <strong><%= prov.company_name %></strong>
+                    </td>
+                    <td>
+                        <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px; font-weight: bold; font-family: monospace;">
+                            <%= prov.iata_code %>
+                        </span>
+                    </td>
+                    <td><code style="font-size: 0.85rem;"><%= prov.license_number %></code></td>
+                    <td><%= prov.city %></td>
+                    <td>
+                        <div><%= prov.phone %></div>
+                        <small style="color: #64748b;"><%= prov.email %></small>
+                    </td>
+                    <td>
+                        <strong><%= prov.aircraft_count || 0 %> طائرة</strong>
+                    </td>
+                    <td>
+                        <strong><%= prov.flights_count || 0 %> رحلة</strong>
+                    </td>
+                    <td>
+                        <% if (prov.status === 'active') { %>
+                            <span class="badge badge-active">معتمدة ونشطة</span>
+                        <% } else { %>
+                            <span class="badge badge-blocked">معلقة مؤقتاً</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <form action="/admin/providers/toggle-status/<%= prov.id %>" method="POST" style="display:inline;">
+                            <% if (prov.status === 'active') { %>
+                                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('هل أنت متأكد من تعليق ترخيص شركة الطيران هذه؟')">
+                                    تعليق الترخيص
+                                </button>
+                            <% } else { %>
+                                <button type="submit" class="btn btn-primary btn-sm">
+                                    تنشيط الترخيص
+                                </button>
+                            <% } %>
+                        </form>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>
+

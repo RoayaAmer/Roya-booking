@@ -56,9 +56,19 @@
                         </a>
                     </td>
                     <td><%= b.company_name %></td>
-                    <td><strong><%= b.flight_number %></strong></td>
                     <td>
-                        <strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination_airport %></strong>
+                        <div><strong><%= b.flight_number %></strong></div>
+                        <% if (b.trip_type === 'round_trip' && b.return_flight_number) { %>
+                            <div style="color: #059669; font-size: 0.8rem;"><strong>عودة:</strong> <%= b.return_flight_number %></div>
+                        <% } %>
+                    </td>
+                    <td>
+                        <div><strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination_airport %></strong></div>
+                        <% if (b.trip_type === 'round_trip' && b.return_origin_airport) { %>
+                            <div style="color: #059669; font-size: 0.85rem; margin-top: 2px;">
+                                <strong><%= b.return_origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem;"></i> <%= b.return_destination_airport %></strong>
+                            </div>
+                        <% } %>
                     </td>
                     <td>
                         <%= b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>

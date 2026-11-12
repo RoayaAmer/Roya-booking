@@ -1,6 +1,6 @@
 <%- include('../partials/header') %>
 
-<div style="max-width: 650px; margin: 20px auto;">
+<div style="max-width: 680px; margin: 20px auto;">
     <div style="margin-bottom: 15px;">
         <a href="/" class="btn btn-secondary btn-sm">
             <i class="fa-solid fa-arrow-right"></i> العودة لقائمة رحلات الطيران
@@ -9,50 +9,79 @@
 
     <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px;">
         <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
-            تأكيد حجز تذكرة الطيران
+            <%= returnFlight ? 'تأكيد حجز تذكرة الطيران (ذهاب وعودة)' : 'تأكيد حجز تذكرة الطيران (ذهاب فقط)' %>
         </h2>
 
-        <!-- بطاقة تفاصيل الرحلة الجوية -->
-        <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; padding: 15px; margin-bottom: 20px;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <span style="font-size: 1.15rem; font-weight: bold; color: #1e40af;">
-                    <%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.85rem; color: #6b7280;"></i> <%= flight.destination_airport %>
+        <!-- بطاقة تفاصيل رحلة الذهاب -->
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 14px; margin-bottom: 12px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 1.05rem; font-weight: bold; color: #1e40af;">
+                    <i class="fa-solid fa-plane-departure"></i> 
+                    رحلة الذهاب: <%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> <%= flight.destination_airport %>
                 </span>
-                <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 3px; font-weight: bold;">
+                <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px; font-weight: bold;">
                     <%= flight.flight_number %>
                 </span>
             </div>
 
-            <div style="font-size: 0.9rem; color: #4b5563; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <div>شركة الطيران: <strong><%= flight.company_name %></strong></div>
-                <div>طراز الطائرة: <strong><%= flight.model_name || 'Airbus' %></strong></div>
-                <div>نوع الرحلة: <strong><%= flight.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %></strong></div>
-                <div>الأمتعة المسموحة: <strong><%= flight.baggage_allowance %></strong></div>
-                <div style="grid-column: span 2;">
-                    موعد الإقلاع: <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+            <div style="font-size: 0.85rem; color: #475569; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                <div>الناقل: <strong><%= flight.company_name %></strong></div>
+                <div>الطائرة: <strong><%= flight.model_name || 'Airbus A320' %></strong></div>
+                <div>الأمتعة: <strong><%= flight.baggage_allowance %></strong></div>
+                <div>
+                    الإقلاع: <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
                 </div>
-                <% if (flight.trip_type === 'round_trip' && flight.return_departure_time) { %>
-                    <div style="grid-column: span 2; background: #fffbeb; padding: 6px 8px; border-radius: 3px; color: #92400e;">
-                        موعد رحلة العودة: <strong><%= new Date(flight.return_departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
-                    </div>
-                <% } %>
             </div>
         </div>
 
+        <% if (returnFlight) { %>
+            <!-- بطاقة تفاصيل رحلة العودة المستقلة -->
+            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 4px; padding: 14px; margin-bottom: 15px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span style="font-size: 1.05rem; font-weight: bold; color: #15803d;">
+                        <i class="fa-solid fa-plane-arrival"></i> 
+                        رحلة العودة: <%= returnFlight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> <%= returnFlight.destination_airport %>
+                    </span>
+                    <span style="font-size: 0.85rem; background: #dcfce7; color: #166534; padding: 2px 7px; border-radius: 3px; font-weight: bold;">
+                        <%= returnFlight.flight_number %>
+                    </span>
+                </div>
+
+                <div style="font-size: 0.85rem; color: #475569; display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+                    <div>الناقل: <strong><%= returnFlight.company_name %></strong></div>
+                    <div>الطائرة: <strong><%= returnFlight.model_name || 'Airbus A320' %></strong></div>
+                    <div>الأمتعة: <strong><%= returnFlight.baggage_allowance %></strong></div>
+                    <div>
+                        الإقلاع: <strong><%= new Date(returnFlight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+                    </div>
+                </div>
+            </div>
+        <% } %>
+
         <!-- استمارة حجز الرحلة -->
         <form action="/book/<%= flight.id %>" method="POST" class="auth-form" id="flightBookingForm">
+            <% if (returnFlight) { %>
+                <input type="hidden" name="return_flight_id" value="<%= returnFlight.id %>">
+            <% } %>
+
             <!-- اختيار درجة السفر (Ticket Class) -->
+            <%
+                let ecoUnit = parseFloat(flight.economy_price) + (returnFlight ? parseFloat(returnFlight.economy_price) : 0);
+                let bizUnit = parseFloat(flight.business_price) + (returnFlight ? parseFloat(returnFlight.business_price) : 0);
+                let ecoSeats = returnFlight ? Math.min(flight.economy_available_seats, returnFlight.economy_available_seats) : flight.economy_available_seats;
+                let bizSeats = returnFlight ? Math.min(flight.business_available_seats, returnFlight.business_available_seats) : flight.business_available_seats;
+            %>
             <div class="form-group">
                 <label for="ticket_class">درجة السفر وتذكرة الطيران:</label>
                 <select id="ticket_class" name="ticket_class" class="form-control" required style="font-weight: bold;">
-                    <% if (flight.economy_available_seats > 0) { %>
-                        <option value="economy" data-price="<%= flight.economy_price %>" data-seats="<%= flight.economy_available_seats %>" selected>
-                            الدرجة السياحية (Economy Class) - <%= flight.economy_price %> د.ل / للمقعد (متبقي <%= flight.economy_available_seats %>)
+                    <% if (ecoSeats > 0) { %>
+                        <option value="economy" data-price="<%= ecoUnit %>" data-seats="<%= ecoSeats %>" selected>
+                            الدرجة السياحية (Economy Class) - <%= ecoUnit.toFixed(2) %> د.ل <%= returnFlight ? '(ذهاب + عودة)' : 'للمقعد' %> (متبقي <%= ecoSeats %> مقعد)
                         </option>
                     <% } %>
-                    <% if (flight.business_available_seats > 0) { %>
-                        <option value="business" data-price="<%= flight.business_price %>" data-seats="<%= flight.business_available_seats %>" <%= flight.economy_available_seats === 0 ? 'selected' : '' %>>
-                            درجة رجال الأعمال (Business Class) - <%= flight.business_price %> د.ل / للمقعد (متبقي <%= flight.business_available_seats %>)
+                    <% if (bizSeats > 0) { %>
+                        <option value="business" data-price="<%= bizUnit %>" data-seats="<%= bizSeats %>" <%= ecoSeats === 0 ? 'selected' : '' %>>
+                            درجة رجال الأعمال (Business Class) - <%= bizUnit.toFixed(2) %> د.ل <%= returnFlight ? '(ذهاب + عودة)' : 'للمقعد' %> (متبقي <%= bizSeats %> مقعد)
                         </option>
                     <% } %>
                 </select>
@@ -62,7 +91,7 @@
             <div class="form-group">
                 <label for="seats_count">عدد التذاكر / المقاعد المطلوبة:</label>
                 <input type="number" id="seats_count" name="seats_count" class="form-control" min="1" max="6" value="1" required>
-                <small id="seats_info" style="color: #6b7280; font-size: 0.8rem;"></small>
+                <small id="seats_info" style="color: #64748b; font-size: 0.8rem;"></small>
             </div>
 
             <!-- بيانات المسافر الرئيسي -->
@@ -92,7 +121,9 @@
                 <span id="total_price_calc" style="font-size: 1.3rem; font-weight: bold; color: #15803d;">0.00 د.ل</span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" style="padding: 11px;">تأكيد حجز التذكرة الجوية</button>
+            <button type="submit" class="btn btn-primary btn-block" style="padding: 11px;">
+                <%= returnFlight ? 'تأكيد حجز التذكرتين وإصدار الـ PNR' : 'تأكيد حجز التذكرة الجوية' %>
+            </button>
         </form>
     </div>
 </div>

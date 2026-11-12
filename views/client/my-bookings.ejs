@@ -20,7 +20,7 @@
                     <th>مسار الطيران</th>
                     <th>نوع الرحلة</th>
                     <th>الدرجة</th>
-                    <th>موعد الإقلاع</th>
+                    <th>مواعيد الإقلاع</th>
                     <th>المقاعد</th>
                     <th>المبلغ الإجمالي</th>
                     <th>الحالة</th>
@@ -34,14 +34,33 @@
                             <strong style="color: #1e40af; font-family: monospace; font-size: 0.95rem;"><%= b.booking_reference %></strong>
                         </td>
                         <td>
-                            <div><strong><%= b.flight_number %></strong></div>
-                            <small style="color: #6b7280;"><%= b.company_name %></small>
+                            <div><strong><%= b.flight_number %></strong> <small style="color: #6b7280;">(<%= b.company_name %>)</small></div>
+                            <% if (b.trip_type === 'round_trip' && b.return_flight_number) { %>
+                                <div style="margin-top: 4px; color: #059669; font-size: 0.85rem;">
+                                    <strong>عودة:</strong> <%= b.return_flight_number %> <small>(<%= b.return_company_name || b.company_name %>)</small>
+                                </div>
+                            <% } %>
                         </td>
                         <td>
-                            <strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination_airport %></strong>
+                            <div>
+                                <strong><%= b.origin_airport %></strong>
+                                <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.8rem;"></i>
+                                <strong><%= b.destination_airport %></strong>
+                            </div>
+                            <% if (b.trip_type === 'round_trip' && b.return_origin_airport) { %>
+                                <div style="margin-top: 4px; color: #059669; font-size: 0.85rem;">
+                                    <strong><%= b.return_origin_airport %></strong>
+                                    <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem;"></i>
+                                    <strong><%= b.return_destination_airport %></strong>
+                                </div>
+                            <% } %>
                         </td>
                         <td>
-                            <%= b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
+                            <% if (b.trip_type === 'round_trip') { %>
+                                <span style="background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 3px; font-weight: bold; font-size: 0.8rem;">ذهاب وعودة</span>
+                            <% } else { %>
+                                <span style="background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 3px; font-size: 0.8rem;">ذهاب فقط</span>
+                            <% } %>
                         </td>
                         <td>
                             <% if (b.ticket_class === 'business') { %>
@@ -51,7 +70,16 @@
                             <% } %>
                         </td>
                         <td>
-                            <%= new Date(b.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                            <div>
+                                <small style="color: #64748b;">ذهاب:</small>
+                                <%= new Date(b.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                            </div>
+                            <% if (b.trip_type === 'round_trip' && b.return_departure_time) { %>
+                                <div style="color: #059669;">
+                                    <small>عودة:</small>
+                                    <%= new Date(b.return_departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                                </div>
+                            <% } %>
                         </td>
                         <td><%= b.seats_count %></td>
                         <td><strong style="color: #15803d;"><%= b.total_price %> د.ل</strong></td>

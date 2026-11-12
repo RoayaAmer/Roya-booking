@@ -3,145 +3,436 @@
 <section class="hero">
     <div class="container">
         <h1>سافر إلى وجهتك القادمة مع رؤيا للطيران</h1>
-        <p>محرك حجز تذاكر الطيران، رحلات الذهاب فقط، والذهاب والعودة، مع اختيار الدرجة السياحية أو رجال الأعمال</p>
+        <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع اختيار الدرجة السياحية أو رجال الأعمال</p>
     </div>
 </section>
 
-<!-- نموذج البحث عن رحلات الطيران -->
+<!-- شريط البحث والتصفية المرن (Flexbox Filter Bar - مدمج وموفر للمساحة) -->
 <div class="search-card">
-    <form action="/" method="GET" class="search-form">
-        <!-- اختيار نوع الرحلة -->
-        <div class="form-group" style="min-width: 140px;">
+    <form action="/" method="GET" class="search-form-flex" id="searchFlightForm">
+        <!-- نوع الرحلة -->
+        <div class="search-field-item">
             <label for="trip_type">نوع الرحلة:</label>
-            <select id="trip_type" name="trip_type" class="form-control">
-                <option value="" <%= !search.trip_type ? 'selected' : '' %>>كافة الرحلات</option>
-                <option value="one_way" <%= search.trip_type === 'one_way' ? 'selected' : '' %>>ذهاب فقط</option>
+            <select id="trip_type" name="trip_type" class="form-control" onchange="toggleReturnDateField()">
+                <option value="one_way" <%= search.trip_type === 'one_way' || !search.trip_type ? 'selected' : '' %>>ذهاب فقط</option>
                 <option value="round_trip" <%= search.trip_type === 'round_trip' ? 'selected' : '' %>>ذهاب وعودة</option>
             </select>
         </div>
 
-        <div class="form-group">
-            <label for="origin">مطار الإقلاع (من):</label>
-            <input type="text" id="origin" name="origin" class="form-control" placeholder="مثال: معيتيقة، طرابلس" value="<%= search.origin || '' %>">
+        <!-- مطار الإقلاع -->
+        <div class="search-field-item">
+            <label for="origin">من:</label>
+            <input type="text" id="origin" name="origin" class="form-control" placeholder="مدينة / مطار الإقلاع" value="<%= search.origin || '' %>">
         </div>
 
-        <div class="form-group">
-            <label for="destination">مطار الوصول (إلى):</label>
-            <input type="text" id="destination" name="destination" class="form-control" placeholder="مثال: القاهرة، إسطنبول، بنغازي" value="<%= search.destination || '' %>">
+        <!-- مطار الوصول -->
+        <div class="search-field-item">
+            <label for="destination">إلى:</label>
+            <input type="text" id="destination" name="destination" class="form-control" placeholder="مدينة / مطار الوجهة" value="<%= search.destination || '' %>">
         </div>
 
-        <button type="submit" class="btn btn-primary">بحث عن رحلات</button>
-        <% if (search.origin || search.destination || search.trip_type) { %>
-            <a href="/" class="btn btn-secondary">إلغاء التصفية</a>
-        <% } %>
+        <!-- روزنامة تاريخ الذهاب -->
+        <div class="search-field-item">
+            <label for="departure_date">تاريخ الذهاب:</label>
+            <input type="date" id="departure_date" name="departure_date" class="form-control" value="<%= search.departure_date || '' %>">
+        </div>
+
+        <!-- روزنامة تاريخ العودة (تظهر عند اختيار ذهاب وعودة) -->
+        <div class="search-field-item" id="returnDateField" style="<%= search.trip_type === 'round_trip' ? 'display: flex;' : 'display: none;' %>">
+            <label for="return_date">تاريخ العودة:</label>
+            <input type="date" id="return_date" name="return_date" class="form-control" value="<%= search.return_date || '' %>">
+        </div>
+
+        <!-- شركة الطيران -->
+        <div class="search-field-item">
+            <label for="provider_id">الناقل:</label>
+            <select id="provider_id" name="provider_id" class="form-control">
+                <option value="">كافة الشركات</option>
+                <% providers.forEach(function(prov) { %>
+                    <option value="<%= prov.id %>" <%= search.provider_id == prov.id ? 'selected' : '' %>>
+                        <%= prov.company_name %> (<%= prov.iata_code %>)
+                    </option>
+                <% }); %>
+            </select>
+        </div>
+
+        <!-- أزرار الإجراءات -->
+        <div class="search-actions-flex">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 6px 14px;">
+                <i class="fa-solid fa-magnifying-glass"></i> بحث
+            </button>
+            <% if (search.origin || search.destination || (search.trip_type && search.trip_type !== 'one_way') || search.departure_date || search.return_date || search.provider_id) { %>
+                <a href="/" class="btn btn-secondary btn-sm" style="padding: 6px 10px;">إلغاء</a>
+            <% } %>
+        </div>
     </form>
 </div>
 
-<!-- قائمة الرحلات المتوفرة -->
-<div class="section-title">
-    <h2>الرحلات الجوية المتاحة</h2>
-    <span style="font-size: 0.9rem; color: #6b7280;">عدد الرحلات: <%= flights.length %></span>
-</div>
+<% if (isRoundTrip) { %>
+    <!-- ============================================================== -->
+    <!-- نمط عرض رحلات الذهاب والعودة كمسارين منفصلين ومستقلين -->
+    <!-- ============================================================== -->
+    <div class="roundtrip-container">
+        <!-- 1. رحلات الذهاب (من مطار الإقلاع إلى مطار الوجهة) -->
+        <div class="leg-section">
+            <div class="leg-header">
+                <h3>
+                    <i class="fa-solid fa-plane-departure" style="color: #2563eb;"></i>
+                    1. رحلات الذهاب: 
+                    <%= search.origin ? search.origin : 'مطار الإقلاع' %> 
+                    <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> 
+                    <%= search.destination ? search.destination : 'مطار الوجهة' %>
+                </h3>
+                <span style="font-size: 0.85rem; color: #64748b;">المتاح: <%= outboundFlights.length %> رحلة</span>
+            </div>
 
-<% if (flights.length === 0) { %>
-    <div style="background: white; border: 1px dashed #d1d5db; border-radius: 4px; padding: 30px; text-align: center; color: #6b7280;">
-        <p style="margin-bottom: 10px;">لا توجد أي رحلات طيران مطابقة للبحث في الوقت الحالي.</p>
-        <a href="/" class="btn btn-secondary btn-sm">عرض كافة الرحلات الجوية</a>
+            <% if (outboundFlights.length === 0) { %>
+                <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 25px; text-align: center; color: #64748b;">
+                    <p>لا توجد رحلات ذهاب متوفرة للمسار أو التاريخ المحدد.</p>
+                </div>
+            <% } else { %>
+                <div class="trips-grid">
+                    <% outboundFlights.forEach(function(f, idx) { %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>">
+                            <div>
+                                <div class="trip-header">
+                                    <div class="flight-badges">
+                                        <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
+                                            <%= f.flight_number %>
+                                        </span>
+                                    </div>
+                                    <span class="airline-tag"><%= f.company_name %></span>
+                                </div>
+                                <div class="trip-route">
+                                    <span><%= f.origin_airport %></span>
+                                    <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
+                                    <span><%= f.destination_airport %></span>
+                                </div>
+                                <div class="trip-schedule-info">
+                                    <div>
+                                        <span>الإقلاع:</span>
+                                        <strong>
+                                            <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %>
+                                            (<%= new Date(f.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>)
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="trip-pricing-box" style="margin-bottom: 8px;">
+                                    <div>
+                                        <span style="font-size: 0.75rem; color: #64748b; display: block;">سعر الذهاب:</span>
+                                        <div class="price-tag"><%= f.economy_price %> <small>د.ل</small></div>
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: #64748b;">
+                                        المقاعد: <strong><%= f.economy_available_seats + f.business_available_seats %></strong>
+                                    </div>
+                                </div>
+
+                                <div class="trip-actions">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
+                                        التفاصيل
+                                    </button>
+                                    <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                        <input type="radio" name="selected_outbound" value="<%= f.id %>" 
+                                               data-price="<%= f.economy_price %>" data-num="<%= f.flight_number %>"
+                                               <%= idx === 0 ? 'checked' : '' %> onchange="onFlightSelectionChange()">
+                                        اختيار الذهاب
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- 2. رحلات العودة المستقلة (من مطار الوجهة إلى مطار الإقلاع) -->
+        <div class="leg-section">
+            <div class="leg-header">
+                <h3>
+                    <i class="fa-solid fa-plane-arrival" style="color: #059669;"></i>
+                    2. رحلات العودة: 
+                    <%= search.destination ? search.destination : 'مطار الوجهة' %> 
+                    <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> 
+                    <%= search.origin ? search.origin : 'مطار الإقلاع' %>
+                </h3>
+                <span style="font-size: 0.85rem; color: #64748b;">المتاح: <%= returnFlights.length %> رحلة</span>
+            </div>
+
+            <% if (returnFlights.length === 0) { %>
+                <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 25px; text-align: center; color: #64748b;">
+                    <p>لا توجد رحلات عودة متوفرة للمسار أو التاريخ المحدد حالياً.</p>
+                </div>
+            <% } else { %>
+                <div class="trips-grid">
+                    <% returnFlights.forEach(function(f, idx) { %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>">
+                            <div>
+                                <div class="trip-header">
+                                    <div class="flight-badges">
+                                        <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
+                                            <%= f.flight_number %>
+                                        </span>
+                                    </div>
+                                    <span class="airline-tag"><%= f.company_name %></span>
+                                </div>
+                                <div class="trip-route">
+                                    <span><%= f.origin_airport %></span>
+                                    <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
+                                    <span><%= f.destination_airport %></span>
+                                </div>
+                                <div class="trip-schedule-info">
+                                    <div>
+                                        <span>الإقلاع:</span>
+                                        <strong>
+                                            <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %>
+                                            (<%= new Date(f.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>)
+                                        </strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div class="trip-pricing-box" style="margin-bottom: 8px;">
+                                    <div>
+                                        <span style="font-size: 0.75rem; color: #64748b; display: block;">سعر العودة:</span>
+                                        <div class="price-tag"><%= f.economy_price %> <small>د.ل</small></div>
+                                    </div>
+                                    <div style="font-size: 0.8rem; color: #64748b;">
+                                        المقاعد: <strong><%= f.economy_available_seats + f.business_available_seats %></strong>
+                                    </div>
+                                </div>
+
+                                <div class="trip-actions">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
+                                        التفاصيل
+                                    </button>
+                                    <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
+                                        <input type="radio" name="selected_return" value="<%= f.id %>" 
+                                               data-price="<%= f.economy_price %>" data-num="<%= f.flight_number %>"
+                                               <%= idx === 0 ? 'checked' : '' %> onchange="onFlightSelectionChange()">
+                                        اختيار العودة
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    <% }); %>
+                </div>
+            <% } %>
+        </div>
+
+        <!-- شريط متابعة الحجز للرحلتين المختارتين معاً -->
+        <% if (outboundFlights.length > 0 && returnFlights.length > 0) { %>
+            <div class="roundtrip-summary-bar">
+                <div>
+                    <span style="font-size: 0.8rem; color: #94a3b8; display: block;">الرحلتان المختارتان (ذهاب وعودة):</span>
+                    <strong id="summaryFlightsLabel" style="font-size: 1rem; color: #60a5fa;">--</strong>
+                </div>
+                <div>
+                    <span style="font-size: 0.8rem; color: #94a3b8; display: block;">إجمالي سعر التذكرتين يبدأ من:</span>
+                    <strong id="summaryTotalPriceLabel" style="font-size: 1.25rem; color: #4ade80;">-- د.ل</strong>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="proceedRoundTripBooking()" style="padding: 9px 20px; font-weight: bold;">
+                    حجز رحلة الذهاب والعودة <i class="fa-solid fa-arrow-left"></i>
+                </button>
+            </div>
+        <% } %>
     </div>
 <% } else { %>
-    <div class="trips-grid">
-        <% flights.forEach(function(flight) { %>
-            <div class="trip-card">
-                <div class="trip-header">
-                    <div>
-                        <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
-                            <%= flight.flight_number %>
-                        </span>
-                        <% if (flight.trip_type === 'round_trip') { %>
-                            <span style="font-size: 0.8rem; background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 3px; margin-right: 5px;">
-                                ذهاب وعودة
-                            </span>
-                        <% } else { %>
-                            <span style="font-size: 0.8rem; background: #f3f4f6; color: #374151; padding: 2px 6px; border-radius: 3px; margin-right: 5px;">
-                                ذهاب فقط
-                            </span>
-                        <% } %>
-                    </div>
-                    <span style="font-size: 0.85rem; color: #4b5563;">
-                        <%= flight.company_name %>
-                    </span>
-                </div>
-
-                <div class="trip-body">
-                    <!-- مسار الطيران -->
-                    <div class="trip-route" style="font-size: 1.05rem;">
-                        <span><%= flight.origin_airport %></span>
-                        <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i>
-                        <span><%= flight.destination_airport %></span>
-                    </div>
-
-                    <div class="trip-info-row">
-                        <span>طراز الطائرة:</span>
-                        <strong><%= flight.model_name || 'Airbus / Boeing' %></strong>
-                    </div>
-
-                    <!-- مواعيد الإقلاع والوصول -->
-                    <div class="trip-info-row">
-                        <span>موعد الإقلاع:</span>
-                        <strong>
-                            <%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %>
-                            (<%= new Date(flight.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>)
-                        </strong>
-                    </div>
-
-                    <div class="trip-info-row">
-                        <span>موعد الوصول:</span>
-                        <span>
-                            <%= new Date(flight.arrival_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>
-                        </span>
-                    </div>
-
-                    <% if (flight.trip_type === 'round_trip' && flight.return_departure_time) { %>
-                        <div style="background: #fffbeb; border: 1px dashed #fde68a; padding: 6px 10px; border-radius: 4px; font-size: 0.85rem; color: #92400e;">
-                            <strong>رحلة العودة:</strong> 
-                            <%= new Date(flight.return_departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %>
-                            - <%= new Date(flight.return_departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>
-                        </div>
-                    <% } %>
-
-                    <div class="trip-info-row" style="font-size: 0.85rem; color: #6b7280;">
-                        <span>الأمتعة المسموحة:</span>
-                        <span><%= flight.baggage_allowance %></span>
-                    </div>
-
-                    <!-- أسعار الدرجات المتاحة -->
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; padding-top: 8px; border-top: 1px dashed #e5e7eb;">
-                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px 8px; border-radius: 4px; text-align: center;">
-                            <span style="display:block; font-size: 0.75rem; color: #64748b;">الدرجة السياحية (Economy)</span>
-                            <strong style="color: #15803d; font-size: 1.05rem;"><%= flight.economy_price %> د.ل</strong>
-                            <small style="display:block; font-size: 0.75rem; color: #64748b;">متبقي: <%= flight.economy_available_seats %></small>
-                        </div>
-
-                        <div style="background: #fdf2f8; border: 1px solid #fbcfe8; padding: 6px 8px; border-radius: 4px; text-align: center;">
-                            <span style="display:block; font-size: 0.75rem; color: #9d174d;">رجال الأعمال (Business)</span>
-                            <strong style="color: #9d174d; font-size: 1.05rem;"><%= flight.business_price %> د.ل</strong>
-                            <small style="display:block; font-size: 0.75rem; color: #9d174d;">متبقي: <%= flight.business_available_seats %></small>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="trip-footer">
-                    <% if (flight.economy_available_seats > 0 || flight.business_available_seats > 0) { %>
-                        <a href="/book/<%= flight.id %>" class="btn btn-primary btn-block">
-                            اختيار وحجز التذكرة
-                        </a>
-                    <% } else { %>
-                        <button class="btn btn-block btn-disabled" disabled>عذراً، الرحلة محجوزة بالكامل</button>
-                    <% } %>
-                </div>
-            </div>
-        <% }); %>
+    <!-- ============================================================== -->
+    <!-- نمط عرض رحلات الذهاب فقط الفردية -->
+    <!-- ============================================================== -->
+    <div class="section-title">
+        <h2>الرحلات الجوية المتاحة</h2>
+        <span style="font-size: 0.9rem; color: #64748b;">المتاح: <%= flights.length %> رحلة</span>
     </div>
+
+    <% if (flights.length === 0) { %>
+        <div style="background: white; border: 1px dashed #cbd5e1; border-radius: 5px; padding: 35px; text-align: center; color: #64748b;">
+            <p style="margin-bottom: 12px; font-size: 1.05rem;">لا توجد رحلات طيران مطابقة لمعايير البحث الحالية.</p>
+            <a href="/" class="btn btn-secondary btn-sm">عرض كافة الرحلات الجوية</a>
+        </div>
+    <% } else { %>
+        <div class="trips-grid">
+            <% flights.forEach(function(flight) { %>
+                <div class="trip-card">
+                    <div>
+                        <div class="trip-header">
+                            <div class="flight-badges">
+                                <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
+                                    <%= flight.flight_number %>
+                                </span>
+                                <span style="font-size: 0.8rem; background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 3px;">
+                                    ذهاب فقط
+                                </span>
+                            </div>
+                            <span class="airline-tag"><%= flight.company_name %></span>
+                        </div>
+
+                        <div class="trip-route">
+                            <span><%= flight.origin_airport %></span>
+                            <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
+                            <span><%= flight.destination_airport %></span>
+                        </div>
+
+                        <div class="trip-schedule-info">
+                            <div>
+                                <span>موعد الإقلاع:</span>
+                                <strong>
+                                    <%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric' }) %>
+                                    (<%= new Date(flight.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' }) %>)
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="trip-pricing-box" style="margin-bottom: 10px;">
+                            <div>
+                                <span style="font-size: 0.8rem; color: #64748b; display: block;">سعر التذكرة يبدأ من:</span>
+                                <div class="price-tag"><%= flight.economy_price %> <small>د.ل</small></div>
+                            </div>
+                            <div style="text-align: left; font-size: 0.8rem; color: #64748b;">
+                                مقاعد متاحة: <strong><%= flight.economy_available_seats + flight.business_available_seats %></strong>
+                            </div>
+                        </div>
+
+                        <div class="trip-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(flight) %>)">
+                                تفاصيل الرحلة
+                            </button>
+                            <a href="/book/<%= flight.id %>" class="btn btn-primary btn-sm">
+                                حجز التذكرة
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+    <% } %>
 <% } %>
+
+<!-- نافذة تفاصيل الرحلة المنبثقة (Flight Details Dialog / Modal) -->
+<div id="flightModal" class="modal-overlay" onclick="closeFlightDetails(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="modalFlightNumber">تفاصيل الرحلة الجوية</h3>
+            <button type="button" class="modal-close-btn" onclick="closeFlightDetailsDirect()">&times;</button>
+        </div>
+
+        <div class="modal-body" id="modalFlightBody">
+            <!-- تعبئة تفاعلية بواسطة JavaScript -->
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeFlightDetailsDirect()">إغلاق</button>
+            <a id="modalBookBtn" href="#" class="btn btn-primary">متابعة الحجز</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    // إظهار أو إخفاء حقل تاريخ العودة حسب نوع الرحلة
+    function toggleReturnDateField() {
+        const tripType = document.getElementById('trip_type').value;
+        const returnField = document.getElementById('returnDateField');
+        if (tripType === 'round_trip') {
+            returnField.style.display = 'flex';
+        } else {
+            returnField.style.display = 'none';
+            document.getElementById('return_date').value = '';
+        }
+    }
+
+    // تحديث ملخص حجز الذهاب والعودة تفاعلياً
+    function onFlightSelectionChange() {
+        const selOut = document.querySelector('input[name="selected_outbound"]:checked');
+        const selRet = document.querySelector('input[name="selected_return"]:checked');
+
+        if (selOut && selRet) {
+            const outNum = selOut.dataset.num;
+            const retNum = selRet.dataset.num;
+            const outPrice = parseFloat(selOut.dataset.price) || 0;
+            const retPrice = parseFloat(selRet.dataset.price) || 0;
+            const total = (outPrice + retPrice).toFixed(2);
+
+            const labelEl = document.getElementById('summaryFlightsLabel');
+            const priceEl = document.getElementById('summaryTotalPriceLabel');
+            if (labelEl) labelEl.innerText = `الذهاب (${outNum}) + العودة (${retNum})`;
+            if (priceEl) priceEl.innerText = `${total} د.ل`;
+        }
+    }
+
+    function proceedRoundTripBooking() {
+        const selOut = document.querySelector('input[name="selected_outbound"]:checked');
+        const selRet = document.querySelector('input[name="selected_return"]:checked');
+        if (!selOut || !selRet) {
+            alert('يرجى اختيار رحلة الذهاب ورحلة العودة للمتابعة.');
+            return;
+        }
+        window.location.href = `/book/${selOut.value}?return_flight_id=${selRet.value}`;
+    }
+
+    // فتح نافذة تفاصيل الرحلة
+    function openFlightDetails(flight) {
+        document.getElementById('modalFlightNumber').innerText = `تفاصيل الرحلة ${flight.flight_number} - ${flight.company_name}`;
+        
+        const depDate = new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const depTime = new Date(flight.departure_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' });
+        const arrTime = new Date(flight.arrival_time).toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' });
+
+        const bodyHtml = `
+            <div class="modal-row">
+                <span>مسار الطيران:</span>
+                <strong>${flight.origin_airport} <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; margin: 0 4px;"></i> ${flight.destination_airport}</strong>
+            </div>
+            <div class="modal-row">
+                <span>طراز الطائرة والأسطول:</span>
+                <strong>${flight.model_name || 'Airbus A320'} (${flight.registration_code || '5A-AIR'})</strong>
+            </div>
+            <div class="modal-row">
+                <span>موعد الإقلاع والوصول:</span>
+                <strong>${depDate} | من ${depTime} إلى ${arrTime}</strong>
+            </div>
+            <div class="modal-row">
+                <span>سياسة الأمتعة:</span>
+                <strong>${flight.baggage_allowance}</strong>
+            </div>
+            <div class="modal-row">
+                <span>الدرجة السياحية (Economy):</span>
+                <span><strong>${flight.economy_price} د.ل</strong> (متبقي ${flight.economy_available_seats} مقعد)</span>
+            </div>
+            <div class="modal-row">
+                <span>درجة رجال الأعمال (Business):</span>
+                <span><strong style="color: #9d174d;">${flight.business_price} د.ل</strong> (متبقي ${flight.business_available_seats} مقعد)</span>
+            </div>
+            <div class="modal-row">
+                <span>حالة الرحلة:</span>
+                <span class="badge badge-active">${flight.status === 'active' ? 'مجدولة ومؤكدة' : flight.status}</span>
+            </div>
+        `;
+
+        document.getElementById('modalFlightBody').innerHTML = bodyHtml;
+        document.getElementById('modalBookBtn').href = `/book/${flight.id}`;
+        document.getElementById('flightModal').classList.add('active');
+    }
+
+    function closeFlightDetails(e) {
+        if (e.target.id === 'flightModal') {
+            document.getElementById('flightModal').classList.remove('active');
+        }
+    }
+
+    function closeFlightDetailsDirect() {
+        document.getElementById('flightModal').classList.remove('active');
+    }
+
+    // تهيئة الملخص عند تحميل الصفحة في وضع الذهاب والعودة
+    document.addEventListener('DOMContentLoaded', () => {
+        onFlightSelectionChange();
+    });
+</script>
 
 <%- include('../partials/footer') %>

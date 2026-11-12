@@ -74,6 +74,7 @@ CREATE TABLE bookings (
     id SERIAL PRIMARY KEY,
     booking_reference VARCHAR(50) UNIQUE NOT NULL, -- كود الحجز PNR
     flight_id INT NOT NULL REFERENCES flights(id) ON DELETE CASCADE,
+    return_flight_id INT REFERENCES flights(id) ON DELETE SET NULL, -- رحلة العودة في حالة حجز ذهاب وعودة
     client_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     trip_type VARCHAR(20) NOT NULL DEFAULT 'one_way' CHECK (trip_type IN ('one_way', 'round_trip')),
     ticket_class VARCHAR(20) NOT NULL CHECK (ticket_class IN ('economy', 'business')),

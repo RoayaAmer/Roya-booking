@@ -1,62 +1,74 @@
 <%- include('../partials/header') %>
 
-<div style="max-width: 600px; margin: 25px auto; text-align: center;">
-    <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 30px 20px;">
-        <div style="font-size: 2.2rem; color: #15803d; margin-bottom: 12px;">
+<div style="max-width: 620px; margin: 25px auto; text-align: center;">
+    <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px 20px;">
+        <div style="font-size: 2.2rem; color: #15803d; margin-bottom: 10px;">
             <i class="fa-solid fa-circle-check"></i>
         </div>
 
-        <h2 style="font-size: 1.5rem; color: #1f2937; margin-bottom: 6px;">تم تأكيد حجز تذكرتك الجوية بنجاح!</h2>
-        <p style="color: #6b7280; margin-bottom: 20px;">تم إصدار التذكرة الإلكترونية وتخصيص المقاعد في سجل رحلة الطيران.</p>
+        <h2 style="font-size: 1.45rem; color: #1f2937; margin-bottom: 4px;">
+            <%= returnFlight ? 'تم تأكيد حجز رحلتي الذهاب والعودة بنجاح!' : 'تم تأكيد حجز تذكرتك الجوية بنجاح!' %>
+        </h2>
+        <p style="color: #64748b; margin-bottom: 18px; font-size: 0.95rem;">
+            تم إصدار التذكرة الإلكترونية وتخصيص المقاعد في سجل رحلة الطيران.
+        </p>
 
         <!-- بطاقة صعود الطائرة / التذكرة الإلكترونية -->
-        <div style="background: #f9fafb; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 18px; text-align: right; margin-bottom: 25px; font-size: 0.95rem;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
-                <span style="color: #6b7280;">رقم الحجز المرجعي (PNR):</span>
-                <strong style="color: #1e40af; font-size: 1.1rem; letter-spacing: 1px;"><%= bookingReference %></strong>
+        <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 16px; text-align: right; margin-bottom: 20px; font-size: 0.9rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+                <span style="color: #64748b;">رقم الحجز المرجعي الموحد (PNR):</span>
+                <strong style="color: #1e40af; font-size: 1.15rem; letter-spacing: 1px;"><%= bookingReference %></strong>
             </div>
 
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">رقم الرحلة والناقل:</span>
-                <strong><%= flight.flight_number %> - <%= flight.company_name %></strong>
+            <!-- تفاصيل رحلة الذهاب -->
+            <div style="background: white; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; margin-bottom: 10px;">
+                <div style="font-weight: bold; color: #1e3a8a; margin-bottom: 4px;">
+                    <i class="fa-solid fa-plane-departure"></i> 
+                    رحلة الذهاب: <%= flight.flight_number %> (<%= flight.company_name %>)
+                </div>
+                <div style="color: #334155;">
+                    <%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> <%= flight.destination_airport %>
+                </div>
+                <div style="color: #64748b; font-size: 0.85rem; margin-top: 2px;">
+                    الإقلاع: <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+                </div>
             </div>
 
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">مسار الرحلة:</span>
-                <strong><%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= flight.destination_airport %></strong>
-            </div>
+            <% if (returnFlight) { %>
+                <!-- تفاصيل رحلة العودة المستقلة -->
+                <div style="background: white; border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; margin-bottom: 10px;">
+                    <div style="font-weight: bold; color: #059669; margin-bottom: 4px;">
+                        <i class="fa-solid fa-plane-arrival"></i> 
+                        رحلة العودة: <%= returnFlight.flight_number %> (<%= returnFlight.company_name %>)
+                    </div>
+                    <div style="color: #334155;">
+                        <%= returnFlight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> <%= returnFlight.destination_airport %>
+                    </div>
+                    <div style="color: #64748b; font-size: 0.85rem; margin-top: 2px;">
+                        الإقلاع: <strong><%= new Date(returnFlight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+                    </div>
+                </div>
+            <% } %>
 
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">نوع الرحلة ودرجة السفر:</span>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <span style="color: #64748b;">نوع التذكرة والدرجة:</span>
                 <strong>
-                    <%= tripType === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
+                    <%= tripType === 'round_trip' ? 'ذهاب وعودة (مساران مستقلان)' : 'ذهاب فقط' %>
                     (<%= ticketClass === 'business' ? 'درجة رجال الأعمال Business' : 'الدرجة السياحية Economy' %>)
                 </strong>
             </div>
 
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">اسم المسافر وجواز السفر:</span>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <span style="color: #64748b;">اسم المسافر وجواز السفر:</span>
                 <strong><%= passengerName %> (<%= passportNumber %>)</strong>
             </div>
 
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">موعد الإقلاع:</span>
-                <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+            <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                <span style="color: #64748b;">عدد المقاعد المحجوزة:</span>
+                <strong><%= seats %> مقاعد</strong>
             </div>
 
-            <% if (tripType === 'round_trip' && flight.return_departure_time) { %>
-                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                    <span style="color: #6b7280;">موعد رحلة العودة:</span>
-                    <strong><%= new Date(flight.return_departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
-                </div>
-            <% } %>
-
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: #6b7280;">عدد المقاعد / الأمتعة:</span>
-                <span><strong><%= seats %> مقاعد</strong> - <%= flight.baggage_allowance %></span>
-            </div>
-
-            <div style="display: flex; justify-content: space-between; margin-top: 12px; border-top: 1px solid #e5e7eb; padding-top: 8px; font-size: 1.15rem;">
+            <div style="display: flex; justify-content: space-between; margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 8px; font-size: 1.15rem;">
                 <span style="font-weight: bold;">المبلغ الإجمالي المدفوع:</span>
                 <strong style="color: #15803d;"><%= totalPrice %> د.ل</strong>
             </div>

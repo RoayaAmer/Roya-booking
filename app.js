@@ -53,6 +53,8 @@ function requireRole(...allowedRoles) {
         }
         if (!allowedRoles.includes(req.session.user.role)) {
             req.session.errorMsg = 'غير مصرح لك بالوصول إلى هذه الصفحة.';
+            if (req.session.user.role === 'provider') return res.redirect('/provider');
+            if (req.session.user.role === 'admin') return res.redirect('/admin');
             return res.redirect('/');
         }
         next();
@@ -244,73 +246,189 @@ app.post('/logout', (req, res) => {
 
 // الصفحة الرئيسية: تصفح وبحث رحلات الطيران
 app.get('/', async (req, res) => {
+    // توجيه شركات الطيران والمدير إلى لوحاتهم الخاصة ومنعهم من عرض الصفحة الرئيسية للرحلات
+    if (req.session.user) {
+        if (req.session.user.role === 'provider') return res.redirect('/provider');
+        if (req.session.user.role === 'admin') return res.redirect('/admin');
+    }
+
     try {
-        const { origin, destination, trip_type } = req.query;
-        let query = `
-            SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
-            FROM flights f 
-            JOIN providers p ON f.provider_id = p.id 
-            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
-            WHERE f.status = 'active'
-        `;
-        const params = [];
+        const { origin, destination, trip_type, departure_date, return_date, provider_id } = req.query;
+        const isRoundTrip = trip_type === 'round_trip';
 
-        if (origin && origin.trim() !== '') {
-            params.push(`%${origin.trim()}%`);
-            query += ` AND f.origin_airport ILIKE $${params.length}`;
-        }
-        if (destination && destination.trim() !== '') {
-            params.push(`%${destination.trim()}%`);
-            query += ` AND f.destination_airport ILIKE $${params.length}`;
-        }
-        if (trip_type && ['one_way', 'round_trip'].includes(trip_type)) {
-            params.push(trip_type);
-            query += ` AND f.trip_type = $${params.length}`;
-        }
+        const providersResult = await db.query(
+            'SELECT id, company_name, iata_code FROM providers WHERE status = $1 ORDER BY company_name ASC',
+            ['active']
+        );
 
-        query += ' ORDER BY f.departure_time ASC';
+        if (isRoundTrip) {
+            // 1. رحلات الذهاب المستقلة (من مطار الإقلاع إلى مطار الوجهة)
+            let outboundQuery = `
+                SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+                FROM flights f 
+                JOIN providers p ON f.provider_id = p.id 
+                LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+                WHERE f.status = 'active'
+            `;
+            const outboundParams = [];
 
-        const result = await db.query(query, params);
-        res.render('client/index', { 
-            flights: result.rows, 
-            search: { origin, destination, trip_type },
-            title: 'رحلات الطيران المتاحة'
-        });
+            if (origin && origin.trim() !== '') {
+                outboundParams.push(`%${origin.trim()}%`);
+                outboundQuery += ` AND f.origin_airport ILIKE $${outboundParams.length}`;
+            }
+            if (destination && destination.trim() !== '') {
+                outboundParams.push(`%${destination.trim()}%`);
+                outboundQuery += ` AND f.destination_airport ILIKE $${outboundParams.length}`;
+            }
+            if (departure_date && departure_date.trim() !== '') {
+                outboundParams.push(departure_date.trim());
+                outboundQuery += ` AND DATE(f.departure_time) = $${outboundParams.length}`;
+            }
+            if (provider_id && provider_id.trim() !== '') {
+                outboundParams.push(parseInt(provider_id));
+                outboundQuery += ` AND f.provider_id = $${outboundParams.length}`;
+            }
+            outboundQuery += ' ORDER BY f.departure_time ASC';
+
+            // 2. رحلات العودة المستقلة (من مطار الوجهة إلى مطار الإقلاع كمسار منفصل)
+            let returnQuery = `
+                SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+                FROM flights f 
+                JOIN providers p ON f.provider_id = p.id 
+                LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+                WHERE f.status = 'active'
+            `;
+            const returnParams = [];
+
+            if (destination && destination.trim() !== '') {
+                returnParams.push(`%${destination.trim()}%`);
+                returnQuery += ` AND f.origin_airport ILIKE $${returnParams.length}`;
+            }
+            if (origin && origin.trim() !== '') {
+                returnParams.push(`%${origin.trim()}%`);
+                returnQuery += ` AND f.destination_airport ILIKE $${returnParams.length}`;
+            }
+            if (return_date && return_date.trim() !== '') {
+                returnParams.push(return_date.trim());
+                returnQuery += ` AND DATE(f.departure_time) = $${returnParams.length}`;
+            }
+            if (provider_id && provider_id.trim() !== '') {
+                returnParams.push(parseInt(provider_id));
+                returnQuery += ` AND f.provider_id = $${returnParams.length}`;
+            }
+            returnQuery += ' ORDER BY f.departure_time ASC';
+
+            const [outboundRes, returnRes] = await Promise.all([
+                db.query(outboundQuery, outboundParams),
+                db.query(returnQuery, returnParams)
+            ]);
+
+            res.render('client/index', { 
+                isRoundTrip: true,
+                outboundFlights: outboundRes.rows,
+                returnFlights: returnRes.rows,
+                flights: outboundRes.rows,
+                providers: providersResult.rows,
+                search: { origin, destination, trip_type: 'round_trip', departure_date, return_date, provider_id },
+                title: 'رحلات الذهاب والعودة المتاحة'
+            });
+        } else {
+            // رحلات ذهاب فقط
+            let query = `
+                SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+                FROM flights f 
+                JOIN providers p ON f.provider_id = p.id 
+                LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+                WHERE f.status = 'active'
+            `;
+            const params = [];
+
+            if (origin && origin.trim() !== '') {
+                params.push(`%${origin.trim()}%`);
+                query += ` AND f.origin_airport ILIKE $${params.length}`;
+            }
+            if (destination && destination.trim() !== '') {
+                params.push(`%${destination.trim()}%`);
+                query += ` AND f.destination_airport ILIKE $${params.length}`;
+            }
+            if (departure_date && departure_date.trim() !== '') {
+                params.push(departure_date.trim());
+                query += ` AND DATE(f.departure_time) = $${params.length}`;
+            }
+            if (provider_id && provider_id.trim() !== '') {
+                params.push(parseInt(provider_id));
+                query += ` AND f.provider_id = $${params.length}`;
+            }
+
+            query += ' ORDER BY f.departure_time ASC';
+
+            const flightsResult = await db.query(query, params);
+
+            res.render('client/index', { 
+                isRoundTrip: false,
+                flights: flightsResult.rows, 
+                outboundFlights: flightsResult.rows,
+                returnFlights: [],
+                providers: providersResult.rows,
+                search: { origin, destination, trip_type: trip_type || 'one_way', departure_date, return_date, provider_id },
+                title: 'رحلات الطيران المتاحة'
+            });
+        }
     } catch (err) {
         console.error('Homepage flights error:', err);
         res.status(500).render('error', { message: 'تعذر الاتصال بقاعدة البيانات أو تحميل رحلات الطيران حالياً.' });
     }
 });
 
-// صفحة حجز تذكرة الطيران
+// صفحة حجز تذكرة الطيران (تدعم الذهاب فقط أو ربط رحلتي الذهاب والعودة)
 app.get('/book/:id', requireRole('client'), async (req, res) => {
     try {
-        const result = await db.query(`
+        const outboundId = req.params.id;
+        const returnId = req.query.return_flight_id;
+
+        const outboundRes = await db.query(`
             SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
             FROM flights f 
             JOIN providers p ON f.provider_id = p.id 
             LEFT JOIN aircrafts a ON f.aircraft_id = a.id
             WHERE f.id = $1 AND f.status = 'active'
-        `, [req.params.id]);
+        `, [outboundId]);
 
-        const flight = result.rows[0];
+        const flight = outboundRes.rows[0];
         if (!flight) {
             return res.status(404).render('error', { message: 'رحلة الطيران المطلوبة غير موجودة أو تم تعليقها مؤقتاً.' });
         }
         if (flight.economy_available_seats <= 0 && flight.business_available_seats <= 0) {
-            return res.render('error', { message: 'عذراً، اكتملت جميع مقاعد هذه الرحلة بالكامل لكافة الدرجات.' });
+            return res.render('error', { message: 'عذراً، اكتملت جميع مقاعد رحلة الذهاب بالكامل لكافة الدرجات.' });
         }
 
-        res.render('client/book', { flight, title: `حجز تذكرة الرحلة ${flight.flight_number}` });
+        let returnFlight = null;
+        if (returnId) {
+            const retRes = await db.query(`
+                SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+                FROM flights f 
+                JOIN providers p ON f.provider_id = p.id 
+                LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+                WHERE f.id = $1 AND f.status = 'active'
+            `, [returnId]);
+            returnFlight = retRes.rows[0] || null;
+        }
+
+        res.render('client/book', { 
+            flight, 
+            returnFlight,
+            title: returnFlight ? `حجز رحلة ذهاب وعودة (${flight.flight_number} / ${returnFlight.flight_number})` : `حجز تذكرة الرحلة ${flight.flight_number}` 
+        });
     } catch (err) {
         console.error('Flight fetch error:', err);
         res.status(500).render('error', { message: 'حدث خطأ أثناء جلب بيانات الرحلة الجوية.' });
     }
 });
 
-// تأكيد الحجز وخصم المقاعد بحسب الدرجة (Economy vs Business)
+// تأكيد الحجز وخصم المقاعد بحسب الدرجة للذهاب فقط أو للذهاب والعودة معاً
 app.post('/book/:id', requireRole('client'), async (req, res) => {
     const flightId = req.params.id;
+    const returnFlightId = req.body.return_flight_id ? parseInt(req.body.return_flight_id) : null;
     const seatsRequested = parseInt(req.body.seats_count) || 1;
     const ticketClass = req.body.ticket_class === 'business' ? 'business' : 'economy';
     const passengerName = req.body.passenger_name || req.session.user.name;
@@ -327,62 +445,112 @@ app.post('/book/:id', requireRole('client'), async (req, res) => {
     }
 
     try {
+        // فحص رحلة الذهاب
         const flightRes = await db.query(`
-            SELECT f.*, p.company_name 
+            SELECT f.*, p.company_name, p.iata_code, a.model_name 
             FROM flights f
             JOIN providers p ON f.provider_id = p.id
-            WHERE f.id = $1 FOR UPDATE
+            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+            WHERE f.id = $1 AND f.status = 'active'
         `, [flightId]);
         const flight = flightRes.rows[0];
 
-        if (!flight || flight.status !== 'active') {
-            return res.render('error', { message: 'هذه الرحلة الجوية غير متاحة للحجز حالياً.' });
+        if (!flight) {
+            return res.render('error', { message: 'رحلة الذهاب غير متاحة للحجز حالياً.' });
         }
 
-        // فحص توفر المقاعد في الدرجة المحددة
-        const availableSeats = ticketClass === 'business' ? flight.business_available_seats : flight.economy_available_seats;
-        if (availableSeats < seatsRequested) {
-            return res.render('error', { message: `عذراً، المقاعد المتبقية في درجة (${ticketClass === 'business' ? 'رجال الأعمال' : 'السياحية'}) هي (${availableSeats}) فقط.` });
+        // فحص رحلة العودة إن كانت محددة
+        let returnFlight = null;
+        if (returnFlightId) {
+            const retRes = await db.query(`
+                SELECT f.*, p.company_name, p.iata_code, a.model_name 
+                FROM flights f
+                JOIN providers p ON f.provider_id = p.id
+                LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+                WHERE f.id = $1 AND f.status = 'active'
+            `, [returnFlightId]);
+            returnFlight = retRes.rows[0];
+            if (!returnFlight) {
+                return res.render('error', { message: 'رحلة العودة غير متاحة للحجز حالياً.' });
+            }
         }
 
-        const unitPrice = ticketClass === 'business' ? parseFloat(flight.business_price) : parseFloat(flight.economy_price);
+        // التحقق من توافر المقاعد في رحلة الذهاب
+        const outboundAvail = ticketClass === 'business' ? flight.business_available_seats : flight.economy_available_seats;
+        if (outboundAvail < seatsRequested) {
+            return res.render('error', { message: `عذراً، المقاعد المتبقية في رحلة الذهاب (${flight.flight_number}) هي (${outboundAvail}) فقط.` });
+        }
+
+        // التحقق من توافر المقاعد في رحلة العودة إن وجدت
+        if (returnFlight) {
+            const returnAvail = ticketClass === 'business' ? returnFlight.business_available_seats : returnFlight.economy_available_seats;
+            if (returnAvail < seatsRequested) {
+                return res.render('error', { message: `عذراً، المقاعد المتبقية في رحلة العودة (${returnFlight.flight_number}) هي (${returnAvail}) فقط.` });
+            }
+        }
+
+        // حساب الأسعار الإجمالية
+        const outboundUnitPrice = ticketClass === 'business' ? parseFloat(flight.business_price) : parseFloat(flight.economy_price);
+        const returnUnitPrice = returnFlight ? (ticketClass === 'business' ? parseFloat(returnFlight.business_price) : parseFloat(returnFlight.economy_price)) : 0;
+        const unitPrice = outboundUnitPrice + returnUnitPrice;
         const totalPrice = (unitPrice * seatsRequested).toFixed(2);
         const pnrReference = `PNR-${Math.floor(10000 + Math.random() * 90000)}`;
+        const tripType = returnFlight ? 'round_trip' : 'one_way';
 
-        // خصم المقاعد من الدرجة المحددة
+        // خصم المقاعد من رحلة الذهاب
         if (ticketClass === 'business') {
             await db.query('UPDATE flights SET business_available_seats = business_available_seats - $1 WHERE id = $2', [seatsRequested, flightId]);
         } else {
             await db.query('UPDATE flights SET economy_available_seats = economy_available_seats - $1 WHERE id = $2', [seatsRequested, flightId]);
         }
 
+        // خصم المقاعد من رحلة العودة
+        if (returnFlight) {
+            if (ticketClass === 'business') {
+                await db.query('UPDATE flights SET business_available_seats = business_available_seats - $1 WHERE id = $2', [seatsRequested, returnFlight.id]);
+            } else {
+                await db.query('UPDATE flights SET economy_available_seats = economy_available_seats - $1 WHERE id = $2', [seatsRequested, returnFlight.id]);
+            }
+        }
+
         // 1. إنشاء الحجز في جدول bookings
         const bookingRes = await db.query(`
             INSERT INTO bookings (
-                booking_reference, flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed')
+                booking_reference, flight_id, return_flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed')
             RETURNING id
-        `, [pnrReference, flightId, clientId, flight.trip_type, ticketClass, seatsRequested, unitPrice, totalPrice]);
+        `, [pnrReference, flightId, returnFlightId, clientId, tripType, ticketClass, seatsRequested, unitPrice, totalPrice]);
 
         const bookingId = bookingRes.rows[0].id;
 
-        // 2. إدراج ركاب الطائرة مع ترقيم المقاعد
+        // 2. إدراج ركاب الطائرة مع ترقيم المقاعد المستقل لكل رحلة
         const seatPrefix = ticketClass === 'business' ? 'B' : 'E';
         for (let i = 0; i < seatsRequested; i++) {
-            const seatNum = `${seatPrefix}${Math.floor(1 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
+            const seatNumOut = `${seatPrefix}${Math.floor(1 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
             const pName = i === 0 ? passengerName : `${passengerName} (مرافق ${i + 1})`;
             const pPassport = i === 0 ? passportNumber : `LBA${Math.floor(1000000 + Math.random() * 9000000)}`;
 
+            // مقعد رحلة الذهاب
             await db.query(`
                 INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
                 VALUES ($1, $2, $3, $4, $5, $6, $7)
-            `, [bookingId, flightId, seatNum, ticketClass, pName, pPassport, passengerPhone]);
+            `, [bookingId, flightId, seatNumOut, ticketClass, pName, pPassport, passengerPhone]);
+
+            // مقعد رحلة العودة
+            if (returnFlight) {
+                const seatNumRet = `${seatPrefix}${Math.floor(21 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
+                await db.query(`
+                    INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
+                    VALUES ($1, $2, $3, $4, $5, $6, $7)
+                `, [bookingId, returnFlight.id, seatNumRet, ticketClass, pName, pPassport, passengerPhone]);
+            }
         }
 
         res.render('client/success', {
             bookingReference: pnrReference,
             flight,
-            tripType: flight.trip_type,
+            returnFlight,
+            tripType,
             ticketClass,
             seats: seatsRequested,
             passengerName,
@@ -400,10 +568,16 @@ app.post('/book/:id', requireRole('client'), async (req, res) => {
 app.get('/my-bookings', requireRole('client'), async (req, res) => {
     try {
         const result = await db.query(`
-            SELECT b.*, f.flight_number, f.origin_airport, f.destination_airport, f.departure_time, p.company_name
+            SELECT b.*, 
+                   f.flight_number, f.origin_airport, f.destination_airport, f.departure_time, f.arrival_time, p.company_name,
+                   rf.flight_number AS return_flight_number, rf.origin_airport AS return_origin_airport, 
+                   rf.destination_airport AS return_destination_airport, rf.departure_time AS return_departure_time,
+                   rp.company_name AS return_company_name
             FROM bookings b
             JOIN flights f ON b.flight_id = f.id
             JOIN providers p ON f.provider_id = p.id
+            LEFT JOIN flights rf ON b.return_flight_id = rf.id
+            LEFT JOIN providers rp ON rf.provider_id = rp.id
             WHERE b.client_id = $1
             ORDER BY b.booking_date DESC
         `, [req.session.user.id]);
@@ -415,7 +589,7 @@ app.get('/my-bookings', requireRole('client'), async (req, res) => {
     }
 });
 
-// إلغاء تذكرة الطيران واسترجاع المقاعد
+// إلغاء تذكرة الطيران واسترجاع المقاعد للرحلتين
 app.post('/bookings/cancel/:id', requireRole('client'), async (req, res) => {
     try {
         const bookingRes = await db.query(
@@ -434,16 +608,25 @@ app.post('/bookings/cancel/:id', requireRole('client'), async (req, res) => {
             return res.redirect('/my-bookings');
         }
 
-        // استرجاع المقاعد للدرجة المناسبة
+        // استرجاع المقاعد لرحلة الذهاب
         if (booking.ticket_class === 'business') {
             await db.query('UPDATE flights SET business_available_seats = business_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.flight_id]);
         } else {
             await db.query('UPDATE flights SET economy_available_seats = economy_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.flight_id]);
         }
 
+        // استرجاع المقاعد لرحلة العودة إن كانت موجودة
+        if (booking.return_flight_id) {
+            if (booking.ticket_class === 'business') {
+                await db.query('UPDATE flights SET business_available_seats = business_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.return_flight_id]);
+            } else {
+                await db.query('UPDATE flights SET economy_available_seats = economy_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.return_flight_id]);
+            }
+        }
+
         await db.query("UPDATE bookings SET status = 'cancelled' WHERE id = $1", [booking.id]);
 
-        req.session.successMsg = 'تم إلغاء تذكرة الطيران بنجاح واسترجاع المقاعد للرحلة.';
+        req.session.successMsg = 'تم إلغاء تذكرة الطيران بنجاح واسترجاع كافة المقاعد للرحلة.';
         res.redirect('/my-bookings');
     } catch (err) {
         console.error('Cancel booking error:', err);
@@ -547,7 +730,7 @@ app.post('/provider/add-trip', requireRole('provider'), async (req, res) => {
     const { 
         flight_number, trip_type, aircraft_id, 
         origin_airport, destination_airport, departure_time, arrival_time,
-        return_departure_time, return_arrival_time,
+        return_flight_number, return_departure_time, return_arrival_time,
         economy_price, business_price, economy_seats, business_seats, baggage_allowance
     } = req.body;
     const providerId = req.session.user.provider_id;
@@ -562,38 +745,67 @@ app.post('/provider/add-trip', requireRole('provider'), async (req, res) => {
         const bizSeats = parseInt(business_seats) || 16;
         const ecoPrice = parseFloat(economy_price);
         const bizPrice = parseFloat(business_price) || (ecoPrice * 1.8);
+        const baggage = baggage_allowance ? baggage_allowance.trim() : '30 كجم مسجل + 7 كجم حقيبة يد';
 
+        // 1. إدراج رحلة الذهاب الأساسية كرحلة مستقلة
         await db.query(`
             INSERT INTO flights (
                 provider_id, aircraft_id, flight_number, trip_type,
                 origin_airport, destination_airport, departure_time, arrival_time,
-                return_departure_time, return_arrival_time,
                 economy_price, business_price, economy_available_seats, business_available_seats,
                 baggage_allowance, status
-            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'active')
+            ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
         `, [
             providerId,
             aircraft_id ? parseInt(aircraft_id) : null,
             flight_number.trim().toUpperCase(),
-            trip_type || 'one_way',
             origin_airport.trim(),
             destination_airport.trim(),
             departure_time,
             arrival_time,
-            trip_type === 'round_trip' ? return_departure_time : null,
-            trip_type === 'round_trip' ? return_arrival_time : null,
             ecoPrice,
             bizPrice,
             ecoSeats,
             bizSeats,
-            baggage_allowance ? baggage_allowance.trim() : '30 كجم مسجل + 7 كجم حقيبة يد'
+            baggage
         ]);
 
-        req.session.successMsg = `تمت جدولة الرحلة الجوية رقم (${flight_number.trim().toUpperCase()}) بنجاح!`;
+        // 2. إذا كانت ذهاب وعودة، نُدرج رحلة العودة المقابلة كرحلة طيران مستقلة تماماً بمسار معكوس
+        if (trip_type === 'round_trip' && return_departure_time && return_arrival_time) {
+            const retNum = (return_flight_number && return_flight_number.trim() !== '') 
+                ? return_flight_number.trim().toUpperCase() 
+                : `${flight_number.trim().toUpperCase()}-R`;
+
+            await db.query(`
+                INSERT INTO flights (
+                    provider_id, aircraft_id, flight_number, trip_type,
+                    origin_airport, destination_airport, departure_time, arrival_time,
+                    economy_price, business_price, economy_available_seats, business_available_seats,
+                    baggage_allowance, status
+                ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
+            `, [
+                providerId,
+                aircraft_id ? parseInt(aircraft_id) : null,
+                retNum,
+                destination_airport.trim(), // المسار المعكوس
+                origin_airport.trim(),
+                return_departure_time,
+                return_arrival_time,
+                ecoPrice,
+                bizPrice,
+                ecoSeats,
+                bizSeats,
+                baggage
+            ]);
+        }
+
+        req.session.successMsg = trip_type === 'round_trip'
+            ? `تمت جدولة رحلتي الذهاب والعودة المستقلتين بنجاح!`
+            : `تمت جدولة الرحلة الجوية رقم (${flight_number.trim().toUpperCase()}) بنجاح!`;
         res.redirect('/provider');
     } catch (err) {
         console.error('Add flight error:', err);
-        req.session.errorMsg = 'فشل في حفظ الرحلة الجوية. تأكد من عدم تكرار رقم الرحلة.';
+        req.session.errorMsg = 'فشل في حفظ الرحلة الجوية. تأكد من عدم تكرار أرقام الرحلات.';
         res.redirect('/provider/add-trip');
     }
 });
@@ -634,11 +846,15 @@ app.get('/admin', requireRole('admin'), async (req, res) => {
 
         const bookingsRes = await db.query(`
             SELECT b.*, c.name AS client_name, c.email AS client_email,
-                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name
+                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name,
+                   rf.flight_number AS return_flight_number, rf.origin_airport AS return_origin_airport,
+                   rf.destination_airport AS return_destination_airport, rp.company_name AS return_company_name
             FROM bookings b
             JOIN users c ON b.client_id = c.id
             JOIN flights f ON b.flight_id = f.id
             JOIN providers p ON f.provider_id = p.id
+            LEFT JOIN flights rf ON b.return_flight_id = rf.id
+            LEFT JOIN providers rp ON rf.provider_id = rp.id
             ORDER BY b.booking_date DESC
             LIMIT 15
         `);
@@ -660,11 +876,15 @@ app.get('/admin/bookings', requireRole('admin'), async (req, res) => {
         const { status } = req.query;
         let query = `
             SELECT b.*, c.name AS client_name, c.phone AS client_phone,
-                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name
+                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name,
+                   rf.flight_number AS return_flight_number, rf.origin_airport AS return_origin_airport,
+                   rf.destination_airport AS return_destination_airport, rp.company_name AS return_company_name
             FROM bookings b
             JOIN users c ON b.client_id = c.id
             JOIN flights f ON b.flight_id = f.id
             JOIN providers p ON f.provider_id = p.id
+            LEFT JOIN flights rf ON b.return_flight_id = rf.id
+            LEFT JOIN providers rp ON rf.provider_id = rp.id
         `;
         const params = [];
 
@@ -706,6 +926,47 @@ app.post('/admin/bookings/update-status/:id', requireRole('admin'), async (req, 
         console.error('Update status error:', err);
         req.session.errorMsg = 'تعذر تحديث حالة التذكرة.';
         res.redirect('/admin/bookings');
+    }
+});
+
+// إدارة شركات الطيران والمشغلين الجويين
+app.get('/admin/providers', requireRole('admin'), async (req, res) => {
+    try {
+        const provsRes = await db.query(`
+            SELECT p.*,
+                   COUNT(DISTINCT a.id) AS aircraft_count,
+                   COUNT(DISTINCT f.id) AS flights_count
+            FROM providers p
+            LEFT JOIN aircrafts a ON p.id = a.provider_id
+            LEFT JOIN flights f ON p.id = f.provider_id
+            GROUP BY p.id
+            ORDER BY p.created_at ASC
+        `);
+        res.render('admin/providers', { 
+            providers: provsRes.rows, 
+            title: 'إدارة شركات الطيران' 
+        });
+    } catch (err) {
+        console.error('Admin providers fetch error:', err);
+        res.status(500).render('error', { message: 'تعذر جلب بيانات شركات الطيران المسجلة.' });
+    }
+});
+
+// تغيير حالة اعتماد وترخيص شركة الطيران (تفعيل / تعليق)
+app.post('/admin/providers/toggle-status/:id', requireRole('admin'), async (req, res) => {
+    try {
+        await db.query(`
+            UPDATE providers 
+            SET status = CASE WHEN status = 'active' THEN 'suspended' ELSE 'active' END
+            WHERE id = $1
+        `, [req.params.id]);
+
+        req.session.successMsg = 'تم تحديث حالة اعتماد وترخيص شركة الطيران بنجاح.';
+        res.redirect('/admin/providers');
+    } catch (err) {
+        console.error('Toggle provider status error:', err);
+        req.session.errorMsg = 'تعذر تعديل حالة شركة الطيران.';
+        res.redirect('/admin/providers');
     }
 });
 

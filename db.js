@@ -153,9 +153,38 @@ async function initDb() {
                 VALUES ('أحمد الفرجاني (المشرف العام للملاحة)', 'admin@roya.com', $1, '0919988776', 'admin')
             `, [defaultPassword]);
 
-            // 4. إضافة رحلات جوية مجدولة (ذهاب فقط وذهاب وعودة)
-            // رحلة 1: ذهاب فقط إلى القاهرة
-            const f1 = await client.query(`
+            // 4. إضافة رحلات جوية مجدولة فردية ومنفصلة (مسارات ذهاب ومسارات عودة مستقلة)
+            const fTrip = await client.query(`
+                INSERT INTO flights (
+                    provider_id, aircraft_id, flight_number, trip_type,
+                    origin_airport, destination_airport, departure_time, arrival_time,
+                    economy_price, business_price, economy_available_seats, business_available_seats,
+                    baggage_allowance, status
+                ) VALUES (
+                    $1, $2, '8U-708', 'one_way',
+                    'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار دبي الدولي (DXB)',
+                    NOW() + INTERVAL '2 days 6 hours', NOW() + INTERVAL '2 days 12 hours',
+                    680.00, 1300.00, 120, 16,
+                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                ) RETURNING id
+            `, [afriqiyahId, a1.rows[0].id]);
+
+            const fReturn = await client.query(`
+                INSERT INTO flights (
+                    provider_id, aircraft_id, flight_number, trip_type,
+                    origin_airport, destination_airport, departure_time, arrival_time,
+                    economy_price, business_price, economy_available_seats, business_available_seats,
+                    baggage_allowance, status
+                ) VALUES (
+                    $1, $2, '8U-709', 'one_way',
+                    'مطار دبي الدولي (DXB)', 'مطار معيتيقة الدولي - طرابلس (MJI)',
+                    NOW() + INTERVAL '7 days 8 hours', NOW() + INTERVAL '7 days 14 hours',
+                    680.00, 1300.00, 120, 16,
+                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                ) RETURNING id
+            `, [afriqiyahId, a1.rows[0].id]);
+
+            const fCairoOut = await client.query(`
                 INSERT INTO flights (
                     provider_id, aircraft_id, flight_number, trip_type,
                     origin_airport, destination_airport, departure_time, arrival_time,
@@ -170,76 +199,39 @@ async function initDb() {
                 ) RETURNING id
             `, [afriqiyahId, a1.rows[0].id]);
 
-            // رحلة 2: ذهاب وعودة إلى إسطنبول
             await client.query(`
                 INSERT INTO flights (
                     provider_id, aircraft_id, flight_number, trip_type,
                     origin_airport, destination_airport, departure_time, arrival_time,
-                    return_departure_time, return_arrival_time,
                     economy_price, business_price, economy_available_seats, business_available_seats,
                     baggage_allowance, status
                 ) VALUES (
-                    $1, $2, '8U-410', 'round_trip',
-                    'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار إسطنبول الدولي (IST)',
-                    NOW() + INTERVAL '2 days 6 hours', NOW() + INTERVAL '2 days 10 hours',
-                    NOW() + INTERVAL '7 days 12 hours', NOW() + INTERVAL '7 days 16 hours',
-                    820.00, 1550.00, 120, 16,
-                    '40 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                    $1, $2, '8U-205', 'one_way',
+                    'مطار القاهرة الدولي (CAI)', 'مطار معيتيقة الدولي - طرابلس (MJI)',
+                    NOW() + INTERVAL '5 days 8 hours', NOW() + INTERVAL '5 days 11 hours',
+                    450.00, 850.00, 120, 16,
+                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
                 )
             `, [afriqiyahId, a1.rows[0].id]);
 
-            // رحلة 3: رحلة داخلية إلى بنغازي (ذهاب فقط)
-            await client.query(`
-                INSERT INTO flights (
-                    provider_id, aircraft_id, flight_number, trip_type,
-                    origin_airport, destination_airport, departure_time, arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
-                ) VALUES (
-                    $1, $2, '8U-102', 'one_way',
-                    'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار بنينا الدولي - بنغازي (BEN)',
-                    NOW() + INTERVAL '1 day 8 hours', NOW() + INTERVAL '1 day 9 hours 15 minutes',
-                    145.00, 290.00, 120, 16,
-                    '20 كجم مسجل + 5 كجم حقيبة يد', 'active'
-                )
-            `, [afriqiyahId, a1.rows[0].id]);
-
-            // رحلة 4: ذهاب وعودة إلى دبي
-            await client.query(`
-                INSERT INTO flights (
-                    provider_id, aircraft_id, flight_number, trip_type,
-                    origin_airport, destination_airport, departure_time, arrival_time,
-                    return_departure_time, return_arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
-                ) VALUES (
-                    $1, $2, '8U-708', 'round_trip',
-                    'مطار بنينا الدولي - بنغازي (BEN)', 'مطار دبي الدولي (DXB)',
-                    NOW() + INTERVAL '3 days 10 hours', NOW() + INTERVAL '3 days 16 hours',
-                    NOW() + INTERVAL '10 days 14 hours', NOW() + INTERVAL '10 days 20 hours',
-                    1350.00, 2600.00, 220, 30,
-                    '45 كجم مسجل + 10 كجم حقيبة يد', 'active'
-                )
-            `, [afriqiyahId, a2.rows[0].id]);
-
-            // 5. إضافة حجز أولي في درجة رجال الأعمال (Business Class)
+            // 5. إضافة حجز أولي ذهاب وعودة برمز PNR واحد يربط الرحلتين المنفصلتين
             const bookRes = await client.query(`
                 INSERT INTO bookings (
-                    booking_reference, flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
+                    booking_reference, flight_id, return_flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
                 ) VALUES (
-                    'PNR-77821', $1, $2, 'one_way', 'business', 2, 850.00, 1700.00, 'confirmed'
+                    'PNR-99881', $1, $2, $3, 'round_trip', 'economy', 1, 1360.00, 1360.00, 'confirmed'
                 ) RETURNING id
-            `, [f1.rows[0].id, clientId]);
+            `, [fTrip.rows[0].id, fReturn.rows[0].id, clientId]);
 
-            // 6. إضافة ركاب التذكرة في جدول passengers مع أرقام مقاعد الطائرة
+            // 6. إضافة ركاب التذكرة في جدول passengers مع مقاعد رحلة الذهاب ورحلة العودة
             await client.query(`
                 INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
                 VALUES 
-                ($1, $2, '2A', 'business', 'سارة المنصوري', 'LBA1092834', '0912345678'),
-                ($1, $2, '2B', 'business', 'مريم المنصوري', 'LBA1092835', '0912345679')
-            `, [bookRes.rows[0].id, f1.rows[0].id]);
+                ($1, $2, '12A', 'economy', 'سارة المنصوري', 'LBA1092834', '0912345678'),
+                ($1, $3, '14C', 'economy', 'سارة المنصوري', 'LBA1092834', '0912345678')
+            `, [bookRes.rows[0].id, fTrip.rows[0].id, fReturn.rows[0].id]);
 
-            console.log('✅ تم إدراج بيانات الطيران والرحلات الأولية بنجاح.');
+            console.log('✅ تم إدراج رحلات الطيران الفردية المزدوجة والحجوزات بنجاح.');
         }
 
         client.release();

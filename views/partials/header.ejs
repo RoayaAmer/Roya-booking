@@ -14,25 +14,34 @@
     <header class="main-header">
         <div class="container header-container">
             <div class="brand-section">
-                <a href="/" class="brand-logo">
+                <!-- توجيه الشعار حسب الدور: المزود للوحته، المدير للوحته، والعميل للرئيسية -->
+                <% 
+                    let brandHome = '/';
+                    if (currentUser && currentUser.role === 'provider') brandHome = '/provider';
+                    else if (currentUser && currentUser.role === 'admin') brandHome = '/admin';
+                %>
+                <a href="<%= brandHome %>" class="brand-logo">
                     <i class="fa-solid fa-plane-departure"></i> رؤيا <span>للطيران</span>
                 </a>
             </div>
 
-            <!-- روابط التنقل -->
+            <!-- روابط التنقل المخصصة لكل دور دون تداخل -->
             <nav>
                 <ul class="nav-links">
-                    <li><a href="/">رحلات الطيران</a></li>
-                    
-                    <% if (currentUser) { %>
-                        <% if (currentUser.role === 'client') { %>
+                    <% if (currentUser && currentUser.role === 'provider') { %>
+                        <!-- روابط شركة الطيران فقط -->
+                        <li><a href="/provider">لوحة شركة الطيران</a></li>
+                        <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة جوية</a></li>
+                    <% } else if (currentUser && currentUser.role === 'admin') { %>
+                        <!-- روابط مدير النظام فقط -->
+                        <li><a href="/admin">لوحة الملاحة والإدارة</a></li>
+                        <li><a href="/admin/bookings">سجل التذاكر والحجوزات</a></li>
+                        <li><a href="/admin/providers">إدارة شركات الطيران</a></li>
+                    <% } else { %>
+                        <!-- روابط المسافر والزوار -->
+                        <li><a href="/">رحلات الطيران المتاحة</a></li>
+                        <% if (currentUser && currentUser.role === 'client') { %>
                             <li><a href="/my-bookings">تذاكري وحجوزاتي</a></li>
-                        <% } else if (currentUser.role === 'provider') { %>
-                            <li><a href="/provider">لوحة شركة الطيران</a></li>
-                            <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة جوية</a></li>
-                        <% } else if (currentUser.role === 'admin') { %>
-                            <li><a href="/admin">لوحة الملاحة والإدارة</a></li>
-                            <li><a href="/admin/bookings">سجل التذاكر والحجوزات</a></li>
                         <% } %>
                     <% } %>
                 </ul>
@@ -48,7 +57,7 @@
                         <% } else if (currentUser.role === 'provider') { %>
                             <span class="role-pill role-provider"><%= currentUser.company_name || 'شركة طيران' %></span>
                         <% } else if (currentUser.role === 'admin') { %>
-                            <span class="role-pill role-admin">مشرف المنصة</span>
+                            <span class="role-pill role-admin">مدير المنصة</span>
                         <% } %>
                     </div>
                     <form action="/logout" method="POST" style="display:inline;">
