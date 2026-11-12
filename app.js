@@ -84,7 +84,7 @@ app.post('/login', async (req, res) => {
 
     try {
         const result = await db.query(`
-            SELECT u.*, p.company_name 
+            SELECT u.*, p.company_name, p.iata_code
             FROM users u
             LEFT JOIN providers p ON u.provider_id = p.id
             WHERE u.email = $1
@@ -102,14 +102,15 @@ app.post('/login', async (req, res) => {
             return res.redirect('/login');
         }
 
-        // حفظ بيانات المستخدم والشركة في الجلسة
         req.session.user = {
             id: user.id,
             provider_id: user.provider_id,
             name: user.name,
             company_name: user.company_name || null,
+            iata_code: user.iata_code || null,
             email: user.email,
             phone: user.phone,
+            passport_number: user.passport_number,
             role: user.role
         };
 
@@ -135,11 +136,11 @@ app.get('/register', (req, res) => {
     res.render('auth/register', { title: 'إنشاء حساب جديد' });
 });
 
-// تنفيذ إنشاء الحساب (مع دعم تفاصيل شركة ومزود الخدمة)
+// تنفيذ إنشاء الحساب (مسافر أو شركة طيران)
 app.post('/register', async (req, res) => {
     const { 
-        name, email, phone, role, password, confirm_password,
-        company_name, license_number, city, address, company_phone
+        name, email, phone, role, password, confirm_password, passport_number,
+        company_name, iata_code, license_number, city, address, company_phone
     } = req.body;
 
     if (!name || !email || !role || !password || !confirm_password) {
@@ -158,7 +159,6 @@ app.post('/register', async (req, res) => {
     }
 
     try {
-        // التحقق من تكرار البريد
         const existing = await db.query('SELECT id FROM users WHERE email = $1', [email.trim().toLowerCase()]);
         if (existing.rows.length > 0) {
             req.session.errorMsg = 'البريد الإلكتروني مسجل مسبقاً، يرجى تسجيل الدخول.';
@@ -168,49 +168,55 @@ app.post('/register', async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, 10);
         let assignedProviderId = null;
 
-        // في حال التسجيل كمزود خدمة / شركة نقل
+        // تسجيل شركة طيران
         if (role === 'provider') {
             if (!company_name || !license_number || !city) {
-                req.session.errorMsg = 'يرجى استكمال بيانات شركة النقل (اسم الشركة، رقم الترخيص، المدينة).';
+                req.session.errorMsg = 'يرجى استكمال بيانات شركة الطيران (الاسم، رخصة AOC، المطار الرئيسي).';
                 return res.redirect('/register');
             }
 
-            // إدراج شركة النقل في جدول providers
             const provRes = await db.query(`
-                INSERT INTO providers (company_name, license_number, city, address, phone, email, status)
-                VALUES ($1, $2, $3, $4, $5, $6, 'active')
-                RETURNING id, company_name
+                INSERT INTO providers (company_name, iata_code, license_number, city, address, phone, email, status)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, 'active')
+                RETURNING id, company_name, iata_code
             `, [
-                company_name.trim(), 
-                license_number.trim(), 
-                city.trim(), 
-                address ? address.trim() : null, 
-                company_phone ? company_phone.trim() : phone.trim(), 
+                company_name.trim(),
+                iata_code ? iata_code.trim().toUpperCase() : 'AIR',
+                license_number.trim(),
+                city.trim(),
+                address ? address.trim() : null,
+                company_phone ? company_phone.trim() : phone.trim(),
                 email.trim().toLowerCase()
             ]);
 
             assignedProviderId = provRes.rows[0].id;
 
-            // إنشاء حافلة افتراضية لأسطول الشركة الجديدة
+            // إضافة طائرة أولية لأسطول الشركة الجديدة
             await db.query(`
-                INSERT INTO vehicles (provider_id, plate_number, model_name, capacity)
-                VALUES ($1, 'LIB-101', 'حافلة سياحية مجهزة', 30)
+                INSERT INTO aircrafts (provider_id, registration_code, model_name, economy_seats, business_seats)
+                VALUES ($1, '5A-AIR', 'Airbus A320-200', 120, 16)
             `, [assignedProviderId]);
         }
 
-        // إدراج المستخدم في جدول users وربطه بشركة النقل إن وجدت
         const userRes = await db.query(`
-            INSERT INTO users (provider_id, name, email, phone, role, password)
-            VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING id, provider_id, name, email, phone, role
-        `, [assignedProviderId, name.trim(), email.trim().toLowerCase(), phone ? phone.trim() : null, role, hashedPassword]);
+            INSERT INTO users (provider_id, name, email, phone, passport_number, role, password)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING id, provider_id, name, email, phone, passport_number, role
+        `, [
+            assignedProviderId, 
+            name.trim(), 
+            email.trim().toLowerCase(), 
+            phone ? phone.trim() : null, 
+            passport_number ? passport_number.trim().toUpperCase() : null,
+            role, 
+            hashedPassword
+        ]);
 
         const newUser = userRes.rows[0];
         newUser.company_name = role === 'provider' ? company_name.trim() : null;
 
-        // تسجيل الدخول التلقائي
         req.session.user = newUser;
-        req.session.successMsg = 'تم إنشاء الحساب بنجاح! مرحباً بك في منصة رؤيا.';
+        req.session.successMsg = 'تم إنشاء الحساب بنجاح! مرحباً بك في منصة رؤيا للطيران.';
 
         if (newUser.role === 'provider') {
             res.redirect('/provider');
@@ -219,7 +225,7 @@ app.post('/register', async (req, res) => {
         }
     } catch (err) {
         console.error('Registration error:', err);
-        req.session.errorMsg = 'فشل في إتمام عملية التسجيل. قد يكون رقم الترخيص أو البريد مسجلاً مسبقاً.';
+        req.session.errorMsg = 'فشل في إتمام عملية التسجيل. قد تكون رخصة المشغل أو البريد مسجلاً مسبقاً.';
         res.redirect('/register');
     }
 });
@@ -233,161 +239,183 @@ app.post('/logout', (req, res) => {
 });
 
 // ==========================================
-// 2. مسارات العميل / المسافر (Client Routes) ⭐
+// 2. مسارات العميل / المسافر (Client Flight Routes)
 // ==========================================
 
-// الصفحة الرئيسية: تصفح وبحث الرحلات المرتبطة بالـ Providers والـ Vehicles
+// الصفحة الرئيسية: تصفح وبحث رحلات الطيران
 app.get('/', async (req, res) => {
     try {
-        const { origin, destination } = req.query;
+        const { origin, destination, trip_type } = req.query;
         let query = `
-            SELECT t.*, p.company_name, p.city AS provider_city, v.model_name, v.plate_number
-            FROM trips t 
-            JOIN providers p ON t.provider_id = p.id 
-            LEFT JOIN vehicles v ON t.vehicle_id = v.id
-            WHERE t.status = 'active'
+            SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+            FROM flights f 
+            JOIN providers p ON f.provider_id = p.id 
+            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+            WHERE f.status = 'active'
         `;
         const params = [];
 
         if (origin && origin.trim() !== '') {
             params.push(`%${origin.trim()}%`);
-            query += ` AND t.origin ILIKE $${params.length}`;
+            query += ` AND f.origin_airport ILIKE $${params.length}`;
         }
         if (destination && destination.trim() !== '') {
             params.push(`%${destination.trim()}%`);
-            query += ` AND t.destination ILIKE $${params.length}`;
+            query += ` AND f.destination_airport ILIKE $${params.length}`;
+        }
+        if (trip_type && ['one_way', 'round_trip'].includes(trip_type)) {
+            params.push(trip_type);
+            query += ` AND f.trip_type = $${params.length}`;
         }
 
-        query += ' ORDER BY t.departure_time ASC';
+        query += ' ORDER BY f.departure_time ASC';
 
         const result = await db.query(query, params);
         res.render('client/index', { 
-            trips: result.rows, 
-            search: { origin, destination },
-            title: 'الصفحة الرئيسية - الرحلات المتاحة'
+            flights: result.rows, 
+            search: { origin, destination, trip_type },
+            title: 'رحلات الطيران المتاحة'
         });
     } catch (err) {
-        console.error('Homepage error:', err);
-        res.status(500).render('error', { message: 'تعذر الاتصال بقاعدة البيانات أو تحميل الرحلات حالياً.' });
+        console.error('Homepage flights error:', err);
+        res.status(500).render('error', { message: 'تعذر الاتصال بقاعدة البيانات أو تحميل رحلات الطيران حالياً.' });
     }
 });
 
-// صفحة حجز المقاعد
+// صفحة حجز تذكرة الطيران
 app.get('/book/:id', requireRole('client'), async (req, res) => {
     try {
         const result = await db.query(`
-            SELECT t.*, p.company_name, v.model_name, v.plate_number
-            FROM trips t 
-            JOIN providers p ON t.provider_id = p.id 
-            LEFT JOIN vehicles v ON t.vehicle_id = v.id
-            WHERE t.id = $1 AND t.status = 'active'
+            SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+            FROM flights f 
+            JOIN providers p ON f.provider_id = p.id 
+            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+            WHERE f.id = $1 AND f.status = 'active'
         `, [req.params.id]);
 
-        const trip = result.rows[0];
-        if (!trip) {
-            return res.status(404).render('error', { message: 'الرحلة المطلوبة غير موجودة أو تم تعطيلها مؤقتاً.' });
+        const flight = result.rows[0];
+        if (!flight) {
+            return res.status(404).render('error', { message: 'رحلة الطيران المطلوبة غير موجودة أو تم تعليقها مؤقتاً.' });
         }
-        if (trip.available_seats <= 0) {
-            return res.render('error', { message: 'عذراً، اكتملت جميع مقاعد هذه الرحلة بالفعل.' });
+        if (flight.economy_available_seats <= 0 && flight.business_available_seats <= 0) {
+            return res.render('error', { message: 'عذراً، اكتملت جميع مقاعد هذه الرحلة بالكامل لكافة الدرجات.' });
         }
 
-        res.render('client/book', { trip, title: 'حجز تذكرة رحلة' });
+        res.render('client/book', { flight, title: `حجز تذكرة الرحلة ${flight.flight_number}` });
     } catch (err) {
-        console.error('Trip fetch error:', err);
-        res.status(500).render('error', { message: 'حدث خطأ أثناء جلب تفاصيل الرحلة.' });
+        console.error('Flight fetch error:', err);
+        res.status(500).render('error', { message: 'حدث خطأ أثناء جلب بيانات الرحلة الجوية.' });
     }
 });
 
-// تنفيذ الحجز الفعلي وتوليد الركاب في جدول passengers
+// تأكيد الحجز وخصم المقاعد بحسب الدرجة (Economy vs Business)
 app.post('/book/:id', requireRole('client'), async (req, res) => {
-    const tripId = req.params.id;
+    const flightId = req.params.id;
     const seatsRequested = parseInt(req.body.seats_count) || 1;
+    const ticketClass = req.body.ticket_class === 'business' ? 'business' : 'economy';
     const passengerName = req.body.passenger_name || req.session.user.name;
+    const passportNumber = (req.body.passport_number || req.session.user.passport_number || '').trim().toUpperCase();
     const passengerPhone = req.body.passenger_phone || req.session.user.phone || '';
-    const nationalId = req.body.national_id || '';
     const clientId = req.session.user.id;
 
-    if (seatsRequested < 1) {
-        return res.render('error', { message: 'عدد المقاعد المطلوب غير صالح.' });
+    if (seatsRequested < 1 || seatsRequested > 6) {
+        return res.render('error', { message: 'عدد التذاكر المطلوب غير صالح (من 1 إلى 6 مقاعد كحد أقصى).' });
+    }
+
+    if (!passportNumber) {
+        return res.render('error', { message: 'رقم جواز السفر مطلوب لإصدار تذكرة الطيران.' });
     }
 
     try {
-        const tripRes = await db.query(`
-            SELECT t.*, p.company_name 
-            FROM trips t
-            JOIN providers p ON t.provider_id = p.id
-            WHERE t.id = $1 FOR UPDATE
-        `, [tripId]);
-        const trip = tripRes.rows[0];
+        const flightRes = await db.query(`
+            SELECT f.*, p.company_name 
+            FROM flights f
+            JOIN providers p ON f.provider_id = p.id
+            WHERE f.id = $1 FOR UPDATE
+        `, [flightId]);
+        const flight = flightRes.rows[0];
 
-        if (!trip || trip.status !== 'active') {
-            return res.render('error', { message: 'هذه الرحلة غير متاحة للحجز حالياً.' });
+        if (!flight || flight.status !== 'active') {
+            return res.render('error', { message: 'هذه الرحلة الجوية غير متاحة للحجز حالياً.' });
         }
 
-        if (trip.available_seats < seatsRequested) {
-            return res.render('error', { message: `عذراً، المقاعد المتبقية في هذه الرحلة (${trip.available_seats}) أقل من العدد المطلوب.` });
+        // فحص توفر المقاعد في الدرجة المحددة
+        const availableSeats = ticketClass === 'business' ? flight.business_available_seats : flight.economy_available_seats;
+        if (availableSeats < seatsRequested) {
+            return res.render('error', { message: `عذراً، المقاعد المتبقية في درجة (${ticketClass === 'business' ? 'رجال الأعمال' : 'السياحية'}) هي (${availableSeats}) فقط.` });
         }
 
-        const totalPrice = (parseFloat(trip.price) * seatsRequested).toFixed(2);
-        const bookingRef = `ROYA-${Date.now().toString().slice(-6)}`;
+        const unitPrice = ticketClass === 'business' ? parseFloat(flight.business_price) : parseFloat(flight.economy_price);
+        const totalPrice = (unitPrice * seatsRequested).toFixed(2);
+        const pnrReference = `PNR-${Math.floor(10000 + Math.random() * 90000)}`;
 
-        // خصم المقاعد من الرحلة
-        await db.query('UPDATE trips SET available_seats = available_seats - $1 WHERE id = $2', [seatsRequested, tripId]);
+        // خصم المقاعد من الدرجة المحددة
+        if (ticketClass === 'business') {
+            await db.query('UPDATE flights SET business_available_seats = business_available_seats - $1 WHERE id = $2', [seatsRequested, flightId]);
+        } else {
+            await db.query('UPDATE flights SET economy_available_seats = economy_available_seats - $1 WHERE id = $2', [seatsRequested, flightId]);
+        }
 
         // 1. إنشاء الحجز في جدول bookings
         const bookingRes = await db.query(`
-            INSERT INTO bookings (booking_reference, trip_id, client_id, seats_count, total_price, status)
-            VALUES ($1, $2, $3, $4, $5, 'confirmed')
+            INSERT INTO bookings (
+                booking_reference, flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed')
             RETURNING id
-        `, [bookingRef, tripId, clientId, seatsRequested, totalPrice]);
+        `, [pnrReference, flightId, clientId, flight.trip_type, ticketClass, seatsRequested, unitPrice, totalPrice]);
 
         const bookingId = bookingRes.rows[0].id;
 
-        // 2. إدراج ركاب الرحلة في جدول passengers
-        const currentBookedCount = trip.total_seats - trip.available_seats;
+        // 2. إدراج ركاب الطائرة مع ترقيم المقاعد
+        const seatPrefix = ticketClass === 'business' ? 'B' : 'E';
         for (let i = 0; i < seatsRequested; i++) {
-            const seatNum = currentBookedCount + i + 1;
-            const pName = i === 0 ? passengerName : `${passengerName} (مرافق ${i})`;
+            const seatNum = `${seatPrefix}${Math.floor(1 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
+            const pName = i === 0 ? passengerName : `${passengerName} (مرافق ${i + 1})`;
+            const pPassport = i === 0 ? passportNumber : `LBA${Math.floor(1000000 + Math.random() * 9000000)}`;
+
             await db.query(`
-                INSERT INTO passengers (booking_id, trip_id, seat_number, full_name, national_id, phone)
-                VALUES ($1, $2, $3, $4, $5, $6)
-            `, [bookingId, tripId, seatNum, pName, nationalId, passengerPhone]);
+                INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+            `, [bookingId, flightId, seatNum, ticketClass, pName, pPassport, passengerPhone]);
         }
 
         res.render('client/success', {
-            bookingReference: bookingRef,
-            trip,
+            bookingReference: pnrReference,
+            flight,
+            tripType: flight.trip_type,
+            ticketClass,
             seats: seatsRequested,
             passengerName,
+            passportNumber,
             totalPrice,
-            title: 'تم تأكيد الحجز وإصدار التذكرة'
+            title: 'تم إصدار التذكرة وتأكيد الحجز'
         });
     } catch (err) {
-        console.error('Booking submission error:', err);
-        res.status(500).render('error', { message: 'حدث خطأ أثناء معالجة الحجز، يرجى المحاولة مرة أخرى.' });
+        console.error('Flight booking submission error:', err);
+        res.status(500).render('error', { message: 'حدث خطأ أثناء معالجة حجز تذكرة الطيران.' });
     }
 });
 
-// صفحة "حجوزاتي" للعميل
+// صفحة "تذاكري وحجوزاتي" للمسافر
 app.get('/my-bookings', requireRole('client'), async (req, res) => {
     try {
         const result = await db.query(`
-            SELECT b.*, t.origin, t.destination, t.departure_time, p.company_name
+            SELECT b.*, f.flight_number, f.origin_airport, f.destination_airport, f.departure_time, p.company_name
             FROM bookings b
-            JOIN trips t ON b.trip_id = t.id
-            JOIN providers p ON t.provider_id = p.id
+            JOIN flights f ON b.flight_id = f.id
+            JOIN providers p ON f.provider_id = p.id
             WHERE b.client_id = $1
             ORDER BY b.booking_date DESC
         `, [req.session.user.id]);
 
-        res.render('client/my-bookings', { bookings: result.rows, title: 'حجوزاتي' });
+        res.render('client/my-bookings', { bookings: result.rows, title: 'تذاكري وحجوزاتي الجوية' });
     } catch (err) {
         console.error('Fetch bookings error:', err);
-        res.status(500).render('error', { message: 'خطأ أثناء استرجاع قائمة الحجوزات الخاصة بك.' });
+        res.status(500).render('error', { message: 'خطأ أثناء استرجاع قائمة تذاكر الطيران الخاصة بك.' });
     }
 });
 
-// إلغاء الحجز من طرف العميل
+// إلغاء تذكرة الطيران واسترجاع المقاعد
 app.post('/bookings/cancel/:id', requireRole('client'), async (req, res) => {
     try {
         const bookingRes = await db.query(
@@ -397,200 +425,220 @@ app.post('/bookings/cancel/:id', requireRole('client'), async (req, res) => {
         const booking = bookingRes.rows[0];
 
         if (!booking) {
-            req.session.errorMsg = 'الحجز غير موجود أو لا تملك الصلاحية لإلغائه.';
+            req.session.errorMsg = 'التذكرة غير موجودة أو لا تملك الصلاحية لإلغائها.';
             return res.redirect('/my-bookings');
         }
 
         if (booking.status === 'cancelled') {
-            req.session.errorMsg = 'هذا الحجز ملغي مسبقاً.';
+            req.session.errorMsg = 'هذه التذكرة ملغاة بالفعل مسبقاً.';
             return res.redirect('/my-bookings');
         }
 
-        // استرجاع المقاعد للرحلة
-        await db.query('UPDATE trips SET available_seats = available_seats + $1 WHERE id = $2', [booking.seats_count, booking.trip_id]);
-        // تحديث حالة الحجز إلى ملغي
+        // استرجاع المقاعد للدرجة المناسبة
+        if (booking.ticket_class === 'business') {
+            await db.query('UPDATE flights SET business_available_seats = business_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.flight_id]);
+        } else {
+            await db.query('UPDATE flights SET economy_available_seats = economy_available_seats + $1 WHERE id = $2', [booking.seats_count, booking.flight_id]);
+        }
+
         await db.query("UPDATE bookings SET status = 'cancelled' WHERE id = $1", [booking.id]);
 
-        req.session.successMsg = 'تم إلغاء الحجز بنجاح وإعادة المقاعد للرحلة.';
+        req.session.successMsg = 'تم إلغاء تذكرة الطيران بنجاح واسترجاع المقاعد للرحلة.';
         res.redirect('/my-bookings');
     } catch (err) {
         console.error('Cancel booking error:', err);
-        req.session.errorMsg = 'تعذر إلغاء الحجز حالياً.';
+        req.session.errorMsg = 'تعذر إلغاء التذكرة حالياً.';
         res.redirect('/my-bookings');
     }
 });
 
 // ==========================================
-// 3. مسارات مزود الخدمة (Provider Routes)
+// 3. مسارات شركة الطيران (Airline Provider Routes)
 // ==========================================
 
-// لوحة تحكم مزود الخدمة - مع ملف الشركة والأسطول والرحلات
+// لوحة تحكم شركة الطيران
 app.get('/provider', requireRole('provider'), async (req, res) => {
     try {
         const providerId = req.session.user.provider_id;
 
-        // جلب بيانات ملف شركة النقل (Provider Profile)
         const provRes = await db.query('SELECT * FROM providers WHERE id = $1', [providerId]);
         const provider = provRes.rows[0] || {};
 
-        // جلب أسطول الحافلات
-        const vehiclesRes = await db.query('SELECT * FROM vehicles WHERE provider_id = $1', [providerId]);
+        const aircraftsRes = await db.query('SELECT * FROM aircrafts WHERE provider_id = $1', [providerId]);
 
-        // جلب رحلات المزود
-        const tripsRes = await db.query(`
-            SELECT t.*, v.model_name, v.plate_number,
-                   COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS booked_seats
-            FROM trips t
-            LEFT JOIN vehicles v ON t.vehicle_id = v.id
-            LEFT JOIN bookings b ON t.id = b.trip_id
-            WHERE t.provider_id = $1
-            GROUP BY t.id, v.model_name, v.plate_number
-            ORDER BY t.departure_time DESC
+        const flightsRes = await db.query(`
+            SELECT f.*, a.model_name, a.registration_code,
+                   COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS total_booked,
+                   COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ticket_class = 'economy' THEN b.seats_count ELSE 0 END), 0) AS economy_booked,
+                   COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ticket_class = 'business' THEN b.seats_count ELSE 0 END), 0) AS business_booked,
+                   COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END), 0) AS total_sales
+            FROM flights f
+            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+            LEFT JOIN bookings b ON f.id = b.flight_id
+            WHERE f.provider_id = $1
+            GROUP BY f.id, a.model_name, a.registration_code
+            ORDER BY f.departure_time DESC
         `, [providerId]);
 
         res.render('provider/dashboard', { 
             provider, 
-            vehicles: vehiclesRes.rows, 
-            trips: tripsRes.rows, 
-            title: 'لوحة تحكم مزود الخدمة' 
+            aircrafts: aircraftsRes.rows, 
+            flights: flightsRes.rows, 
+            title: 'لوحة تحكم شركة الطيران' 
         });
     } catch (err) {
         console.error('Provider dashboard error:', err);
-        res.status(500).render('error', { message: 'خطأ في جلب بيانات لوحة مزود الخدمة.' });
+        res.status(500).render('error', { message: 'خطأ في جلب بيانات لوحة شركة الطيران.' });
     }
 });
 
-// صفحة استعراض قائمة ركاب رحلة معينة (Passenger Manifest)
-app.get('/provider/trips/:id/passengers', requireRole('provider'), async (req, res) => {
-    const tripId = req.params.id;
+// كشف ركاب الرحلة الجوية (Flight Passenger Manifest)
+app.get('/provider/flights/:id/passengers', requireRole('provider'), async (req, res) => {
+    const flightId = req.params.id;
     const providerId = req.session.user.provider_id;
 
     try {
-        // التحقق من أن الرحلة تخص مزود الخدمة الحالي
-        const tripRes = await db.query(`
-            SELECT t.*, v.model_name, v.plate_number, p.company_name
-            FROM trips t
-            JOIN providers p ON t.provider_id = p.id
-            LEFT JOIN vehicles v ON t.vehicle_id = v.id
-            WHERE t.id = $1 AND t.provider_id = $2
-        `, [tripId, providerId]);
+        const flightRes = await db.query(`
+            SELECT f.*, a.model_name, a.registration_code, p.company_name
+            FROM flights f
+            JOIN providers p ON f.provider_id = p.id
+            LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+            WHERE f.id = $1 AND f.provider_id = $2
+        `, [flightId, providerId]);
 
-        const trip = tripRes.rows[0];
-        if (!trip) {
+        const flight = flightRes.rows[0];
+        if (!flight) {
             req.session.errorMsg = 'الرحلة غير موجودة أو غير تابعة لشركتكم.';
             return res.redirect('/provider');
         }
 
-        // جلب قائمة ركاب هذه الرحلة من جدول passengers
         const passengersRes = await db.query(`
             SELECT p.*, b.booking_reference, b.status AS booking_status, u.name AS client_name
             FROM passengers p
             JOIN bookings b ON p.booking_id = b.id
             JOIN users u ON b.client_id = u.id
-            WHERE p.trip_id = $1
-            ORDER BY p.seat_number ASC
-        `, [tripId]);
+            WHERE p.flight_id = $1
+            ORDER BY p.ticket_class DESC, p.seat_number ASC
+        `, [flightId]);
 
         res.render('provider/passengers', {
-            trip,
+            flight,
             passengers: passengersRes.rows,
-            title: `كشف ركاب الرحلة ${trip.trip_number}`
+            title: `كشف ركاب الرحلة ${flight.flight_number}`
         });
     } catch (err) {
-        console.error('Fetch passengers error:', err);
-        res.status(500).render('error', { message: 'تعذر جلب كشف ركاب الرحلة.' });
+        console.error('Fetch flight passengers error:', err);
+        res.status(500).render('error', { message: 'تعذر جلب كشف ركاب الرحلة الجوية.' });
     }
 });
 
-// صفحة جدولة رحلة جديدة
+// صفحة جدولة رحلة جوية جديدة
 app.get('/provider/add-trip', requireRole('provider'), async (req, res) => {
     try {
-        const vehiclesRes = await db.query('SELECT * FROM vehicles WHERE provider_id = $1', [req.session.user.provider_id]);
-        res.render('provider/add-trip', { vehicles: vehiclesRes.rows, title: 'جدولة رحلة جديدة' });
+        const aircraftsRes = await db.query('SELECT * FROM aircrafts WHERE provider_id = $1', [req.session.user.provider_id]);
+        res.render('provider/add-trip', { aircrafts: aircraftsRes.rows, title: 'جدولة رحلة جوية جديدة' });
     } catch (err) {
-        res.status(500).render('error', { message: 'تعذر فتح نموذج إضافة الرحلة.' });
+        res.status(500).render('error', { message: 'تعذر فتح نموذج جدولة الرحلة.' });
     }
 });
 
-// إرسال وحفظ الرحلة الجديدة
+// حفظ ونشر الرحلة الجوية
 app.post('/provider/add-trip', requireRole('provider'), async (req, res) => {
-    const { origin, destination, vehicle_id, departure_time, arrival_time, price, total_seats } = req.body;
+    const { 
+        flight_number, trip_type, aircraft_id, 
+        origin_airport, destination_airport, departure_time, arrival_time,
+        return_departure_time, return_arrival_time,
+        economy_price, business_price, economy_seats, business_seats, baggage_allowance
+    } = req.body;
     const providerId = req.session.user.provider_id;
 
-    if (!origin || !destination || !departure_time || !price || !total_seats) {
+    if (!flight_number || !origin_airport || !destination_airport || !departure_time || !arrival_time || !economy_price) {
         req.session.errorMsg = 'يرجى استكمال جميع بيانات الرحلة الأساسية.';
         return res.redirect('/provider/add-trip');
     }
 
     try {
-        const seats = parseInt(total_seats);
-        const tripNum = `TRP-${Math.floor(1000 + Math.random() * 9000)}`;
+        const ecoSeats = parseInt(economy_seats) || 120;
+        const bizSeats = parseInt(business_seats) || 16;
+        const ecoPrice = parseFloat(economy_price);
+        const bizPrice = parseFloat(business_price) || (ecoPrice * 1.8);
 
         await db.query(`
-            INSERT INTO trips (provider_id, vehicle_id, trip_number, origin, destination, departure_time, arrival_time, price, total_seats, available_seats, status)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, 'active')
+            INSERT INTO flights (
+                provider_id, aircraft_id, flight_number, trip_type,
+                origin_airport, destination_airport, departure_time, arrival_time,
+                return_departure_time, return_arrival_time,
+                economy_price, business_price, economy_available_seats, business_available_seats,
+                baggage_allowance, status
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, 'active')
         `, [
-            providerId, 
-            vehicle_id ? parseInt(vehicle_id) : null, 
-            tripNum, 
-            origin.trim(), 
-            destination.trim(), 
-            departure_time, 
-            arrival_time || null, 
-            parseFloat(price), 
-            seats
+            providerId,
+            aircraft_id ? parseInt(aircraft_id) : null,
+            flight_number.trim().toUpperCase(),
+            trip_type || 'one_way',
+            origin_airport.trim(),
+            destination_airport.trim(),
+            departure_time,
+            arrival_time,
+            trip_type === 'round_trip' ? return_departure_time : null,
+            trip_type === 'round_trip' ? return_arrival_time : null,
+            ecoPrice,
+            bizPrice,
+            ecoSeats,
+            bizSeats,
+            baggage_allowance ? baggage_allowance.trim() : '30 كجم مسجل + 7 كجم حقيبة يد'
         ]);
 
-        req.session.successMsg = `تمت جدولة ونشر الرحلة رقم (${tripNum}) بنجاح!`;
+        req.session.successMsg = `تمت جدولة الرحلة الجوية رقم (${flight_number.trim().toUpperCase()}) بنجاح!`;
         res.redirect('/provider');
     } catch (err) {
-        console.error('Add trip error:', err);
-        req.session.errorMsg = 'فشل في حفظ الرحلة الجديدة.';
+        console.error('Add flight error:', err);
+        req.session.errorMsg = 'فشل في حفظ الرحلة الجوية. تأكد من عدم تكرار رقم الرحلة.';
         res.redirect('/provider/add-trip');
     }
 });
 
-// تبديل حالة الرحلة (حظر / إتاحة)
-app.post('/provider/toggle-trip/:id', requireRole('provider'), async (req, res) => {
+// تعليق / إعادة فتح حجز الرحلة
+app.post('/provider/toggle-flight/:id', requireRole('provider'), async (req, res) => {
     try {
         await db.query(`
-            UPDATE trips 
+            UPDATE flights 
             SET status = CASE WHEN status = 'active' THEN 'blocked' ELSE 'active' END
             WHERE id = $1 AND provider_id = $2
         `, [req.params.id, req.session.user.provider_id]);
 
-        req.session.successMsg = 'تم تحديث حالة توفر الرحلة بنجاح.';
+        req.session.successMsg = 'تم تحديث حالة الرحلة الجوية بنجاح.';
         res.redirect('/provider');
     } catch (err) {
-        console.error('Toggle trip error:', err);
+        console.error('Toggle flight error:', err);
         req.session.errorMsg = 'تعذر تحديث حالة الرحلة.';
         res.redirect('/provider');
     }
 });
 
 // ==========================================
-// 4. مسارات مدير النظام (Admin Routes)
+// 4. مسارات مدير النظام والملاحة الجوية (Admin Routes)
 // ==========================================
 
-// لوحة القيادة المركزية والتقارير الموسعة
+// لوحة القيادة والمؤشرات العامة
 app.get('/admin', requireRole('admin'), async (req, res) => {
     try {
         const statsRes = await db.query(`
             SELECT 
                 (SELECT COUNT(*) FROM bookings) AS total_bookings,
                 (SELECT COALESCE(SUM(total_price), 0) FROM bookings WHERE status = 'confirmed') AS total_revenue,
-                (SELECT COUNT(*) FROM trips) AS total_trips,
+                (SELECT COUNT(*) FROM flights) AS total_flights,
                 (SELECT COUNT(*) FROM providers) AS total_providers,
                 (SELECT COUNT(*) FROM users WHERE role = 'client') AS total_clients
         `);
 
         const bookingsRes = await db.query(`
             SELECT b.*, c.name AS client_name, c.email AS client_email,
-                   t.origin, t.destination, p.company_name
+                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name
             FROM bookings b
             JOIN users c ON b.client_id = c.id
-            JOIN trips t ON b.trip_id = t.id
-            JOIN providers p ON t.provider_id = p.id
+            JOIN flights f ON b.flight_id = f.id
+            JOIN providers p ON f.provider_id = p.id
             ORDER BY b.booking_date DESC
             LIMIT 15
         `);
@@ -598,25 +646,25 @@ app.get('/admin', requireRole('admin'), async (req, res) => {
         res.render('admin/dashboard', {
             stats: statsRes.rows[0],
             bookings: bookingsRes.rows,
-            title: 'لوحة القيادة الإدارية'
+            title: 'لوحة الملاحة والإدارة'
         });
     } catch (err) {
         console.error('Admin dashboard error:', err);
-        res.status(500).render('error', { message: 'خطأ في استخراج تقارير الإدارة.' });
+        res.status(500).render('error', { message: 'خطأ في استخراج تقارير الملاحة الجوية.' });
     }
 });
 
-// سجل الحجوزات والنزاعات الشامل
+// سجل تذاكر الطيران والنزاعات الشامل
 app.get('/admin/bookings', requireRole('admin'), async (req, res) => {
     try {
         const { status } = req.query;
         let query = `
             SELECT b.*, c.name AS client_name, c.phone AS client_phone,
-                   t.origin, t.destination, p.company_name
+                   f.flight_number, f.origin_airport, f.destination_airport, p.company_name
             FROM bookings b
             JOIN users c ON b.client_id = c.id
-            JOIN trips t ON b.trip_id = t.id
-            JOIN providers p ON t.provider_id = p.id
+            JOIN flights f ON b.flight_id = f.id
+            JOIN providers p ON f.provider_id = p.id
         `;
         const params = [];
 
@@ -634,15 +682,15 @@ app.get('/admin/bookings', requireRole('admin'), async (req, res) => {
             bookings: result.rows,
             allCount: countRes.rows[0].count,
             selectedStatus: status || '',
-            title: 'سجل الحجوزات وإدارة النزاعات'
+            title: 'سجل تذاكر الطيران وإدارة النزاعات'
         });
     } catch (err) {
         console.error('Admin bookings fetch error:', err);
-        res.status(500).render('error', { message: 'خطأ في جلب سجل الحجوزات.' });
+        res.status(500).render('error', { message: 'خطأ في جلب سجل تذاكر الطيران.' });
     }
 });
 
-// تعديل حالة الحجز لحل النزاعات من قبل الإدارة
+// تعديل حالة التذكرة
 app.post('/admin/bookings/update-status/:id', requireRole('admin'), async (req, res) => {
     const { status } = req.body;
     if (!['confirmed', 'cancelled', 'disputed', 'resolved'].includes(status)) {
@@ -652,25 +700,25 @@ app.post('/admin/bookings/update-status/:id', requireRole('admin'), async (req, 
 
     try {
         await db.query('UPDATE bookings SET status = $1 WHERE id = $2', [status, req.params.id]);
-        req.session.successMsg = `تم تحديث حالة الحجز إلى (${status}) بنجاح.`;
+        req.session.successMsg = `تم تحديث حالة التذكرة إلى (${status}) بنجاح.`;
         res.redirect('/admin/bookings');
     } catch (err) {
         console.error('Update status error:', err);
-        req.session.errorMsg = 'تعذر تحديث حالة الحجز.';
+        req.session.errorMsg = 'تعذر تحديث حالة التذكرة.';
         res.redirect('/admin/bookings');
     }
 });
 
-// معالجة الروابط غير الموجودة (404)
+// معالجة 404
 app.use((req, res) => {
-    res.status(404).render('error', { message: 'عذراً، الصفحة التي تحاول الوصول إليها غير موجودة.' });
+    res.status(404).render('error', { message: 'عذراً، الصفحة التي تحاول الوصول إليها غير موجودة في منصة الطيران.' });
 });
 
 // بدء تشغيل الخادم
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
     console.log(`====================================================`);
-    console.log(`🚀 خادم منصة رؤيا لحجز التذاكر يعمل الآن`);
+    console.log(`✈️ خادم منصة رؤيا لحجز تذاكر الطيران يعمل الآن`);
     console.log(`🌐 الرابط المحلي: http://localhost:${PORT}`);
     console.log(`====================================================`);
     await db.initDb();

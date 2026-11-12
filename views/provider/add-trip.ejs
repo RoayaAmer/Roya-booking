@@ -1,82 +1,149 @@
 <%- include('../partials/header') %>
 
-<div style="max-width: 600px; margin: 20px auto;">
+<div style="max-width: 650px; margin: 20px auto;">
     <div style="margin-bottom: 15px;">
-        <a href="/provider" class="btn btn-secondary btn-sm">العودة للوحة المزود</a>
+        <a href="/provider" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-arrow-right"></i> العودة للوحة شركة الطيران
+        </a>
     </div>
 
     <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px;">
         <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
-            جدولة رحلة جديدة
+            جدولة رحلة جوية جديدة
         </h2>
 
-        <form action="/provider/add-trip" method="POST" class="auth-form">
+        <form action="/provider/add-trip" method="POST" class="auth-form" id="flightScheduleForm">
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
-                    <label for="origin">محطة الانطلاق (من):</label>
-                    <input type="text" id="origin" name="origin" class="form-control" placeholder="مثال: طرابلس" required>
+                    <label for="flight_number">رقم الرحلة الجوية:</label>
+                    <input type="text" id="flight_number" name="flight_number" class="form-control" placeholder="مثال: 8U-312" required>
                 </div>
 
                 <div class="form-group">
-                    <label for="destination">الوجهة المقصودة (إلى):</label>
-                    <input type="text" id="destination" name="destination" class="form-control" placeholder="مثال: بنغازي" required>
+                    <label for="trip_type">نوع مسار الرحلة:</label>
+                    <select id="trip_type" name="trip_type" class="form-control" required>
+                        <option value="one_way" selected>ذهاب فقط (One-way)</option>
+                        <option value="round_trip">ذهاب وعودة (Round-trip)</option>
+                    </select>
                 </div>
             </div>
 
+            <!-- اختيار الطائرة من الأسطول -->
             <div class="form-group">
-                <label for="vehicle_id">الحافلة المخصصة:</label>
-                <select id="vehicle_id" name="vehicle_id" class="form-control">
-                    <% if (vehicles.length > 0) { %>
-                        <% vehicles.forEach(function(v) { %>
-                            <option value="<%= v.id %>" data-capacity="<%= v.capacity %>">
-                                <%= v.model_name %> (لوحة: <%= v.plate_number %> - سعة <%= v.capacity %> مقعد)
+                <label for="aircraft_id">الطائرة المخصصة من الأسطول:</label>
+                <select id="aircraft_id" name="aircraft_id" class="form-control" required>
+                    <% if (aircrafts.length > 0) { %>
+                        <% aircrafts.forEach(function(a) { %>
+                            <option value="<%= a.id %>" data-eco="<%= a.economy_seats %>" data-biz="<%= a.business_seats %>">
+                                <%= a.model_name %> (رمز التسجيل: <%= a.registration_code %> - سياحية: <%= a.economy_seats %>, رجال أعمال: <%= a.business_seats %>)
                             </option>
                         <% }); %>
                     <% } else { %>
-                        <option value="">حافلة عامة (30 مقعد)</option>
+                        <option value="">طائرة افتراضية (Airbus A320)</option>
                     <% } %>
                 </select>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
-                    <label for="departure_time">تاريخ ووقت الانطلاق:</label>
-                    <input type="datetime-local" id="departure_time" name="departure_time" class="form-control" required>
+                    <label for="origin_airport">مطار الإقلاع (من):</label>
+                    <input type="text" id="origin_airport" name="origin_airport" class="form-control" placeholder="مثال: مطار معيتيقة الدولي (MJI)" required>
                 </div>
 
                 <div class="form-group">
-                    <label for="arrival_time">تاريخ ووقت الوصول التقريبي:</label>
-                    <input type="datetime-local" id="arrival_time" name="arrival_time" class="form-control">
+                    <label for="destination_airport">مطار الوصول (إلى):</label>
+                    <input type="text" id="destination_airport" name="destination_airport" class="form-control" placeholder="مثال: مطار القاهرة الدولي (CAI)" required>
                 </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
-                    <label for="price">سعر التذكرة للمقعد (د.ل):</label>
-                    <input type="number" step="0.5" min="1" id="price" name="price" class="form-control" placeholder="35.00" required>
+                    <label for="departure_time">تاريخ ووقت الإقلاع:</label>
+                    <input type="datetime-local" id="departure_time" name="departure_time" class="form-control" required>
                 </div>
 
                 <div class="form-group">
-                    <label for="total_seats">إجمالي عدد المقاعد:</label>
-                    <input type="number" min="1" max="100" id="total_seats" name="total_seats" class="form-control" value="30" required>
+                    <label for="arrival_time">تاريخ ووقت الوصول:</label>
+                    <input type="datetime-local" id="arrival_time" name="arrival_time" class="form-control" required>
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 10px;">نشر الرحلة</button>
+            <!-- حقول رحلة العودة تظهر فقط عند اختيار ذهاب وعودة -->
+            <div id="returnFields" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: 4px; padding: 12px; margin-bottom: 5px;">
+                <h4 style="font-size: 0.95rem; color: #92400e; margin-bottom: 8px;">مواعيد رحلة العودة:</h4>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label for="return_departure_time">تاريخ ووقت إقلاع العودة:</label>
+                        <input type="datetime-local" id="return_departure_time" name="return_departure_time" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="return_arrival_time">تاريخ ووقت وصول العودة:</label>
+                        <input type="datetime-local" id="return_arrival_time" name="return_arrival_time" class="form-control">
+                    </div>
+                </div>
+            </div>
+
+            <!-- تفاصيل أسعار ومقاعد الدرجة السياحية -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label for="economy_price">سعر الدرجة السياحية (د.ل):</label>
+                    <input type="number" step="1" min="10" id="economy_price" name="economy_price" class="form-control" placeholder="450.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="economy_seats">مقاعد الدرجة السياحية:</label>
+                    <input type="number" min="1" id="economy_seats" name="economy_seats" class="form-control" value="120" required>
+                </div>
+            </div>
+
+            <!-- تفاصيل أسعار ومقاعد درجة رجال الأعمال -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                    <label for="business_price">سعر رجال الأعمال (د.ل):</label>
+                    <input type="number" step="1" min="20" id="business_price" name="business_price" class="form-control" placeholder="850.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="business_seats">مقاعد رجال الأعمال:</label>
+                    <input type="number" min="0" id="business_seats" name="business_seats" class="form-control" value="16" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="baggage_allowance">الوزن المسموح للأمتعة:</label>
+                <input type="text" id="baggage_allowance" name="baggage_allowance" class="form-control" value="30 كجم مسجل + 7 كجم حقيبة يد" required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top: 10px;">نشر وجدولة الرحلة الجوية</button>
         </form>
     </div>
 </div>
 
 <script>
-    const vehicleSelect = document.getElementById('vehicle_id');
-    const totalSeatsInput = document.getElementById('total_seats');
+    const tripTypeSelect = document.getElementById('trip_type');
+    const returnFields = document.getElementById('returnFields');
+    const aircraftSelect = document.getElementById('aircraft_id');
+    const ecoSeatsInput = document.getElementById('economy_seats');
+    const bizSeatsInput = document.getElementById('business_seats');
 
-    vehicleSelect.addEventListener('change', () => {
-        const selectedOption = vehicleSelect.options[vehicleSelect.selectedIndex];
-        const capacity = selectedOption.getAttribute('data-capacity');
-        if (capacity) {
-            totalSeatsInput.value = capacity;
+    tripTypeSelect.addEventListener('change', () => {
+        if (tripTypeSelect.value === 'round_trip') {
+            returnFields.style.display = 'block';
+            document.getElementById('return_departure_time').required = true;
+            document.getElementById('return_arrival_time').required = true;
+        } else {
+            returnFields.style.display = 'none';
+            document.getElementById('return_departure_time').required = false;
+            document.getElementById('return_arrival_time').required = false;
         }
+    });
+
+    aircraftSelect.addEventListener('change', () => {
+        const selected = aircraftSelect.options[aircraftSelect.selectedIndex];
+        const eco = selected.getAttribute('data-eco');
+        const biz = selected.getAttribute('data-biz');
+        if (eco) ecoSeatsInput.value = eco;
+        if (biz) bizSeatsInput.value = biz;
     });
 </script>
 

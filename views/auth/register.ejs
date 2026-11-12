@@ -1,59 +1,70 @@
 <%- include('../partials/header') %>
 
-<div class="auth-wrapper" style="max-width: 520px;">
+<div class="auth-wrapper" style="max-width: 560px;">
     <div class="auth-header">
         <h2>إنشاء حساب جديد</h2>
-        <p>انضم إلى منصة رؤيا لحجز الرحلات أو تقديم خدمات السفر</p>
+        <p>انضم إلى منصة رؤيا لحجز الرحلات الجوية أو تسجيل شركة طيران جديدة</p>
     </div>
 
     <form action="/register" method="POST" class="auth-form" id="registerForm">
         <div class="form-group">
             <label for="role">نوع الحساب:</label>
             <select id="role" name="role" class="form-control" required>
-                <option value="client" selected>مسافر (حجز تذاكر وإدارة الحجوزات)</option>
-                <option value="provider">مزود خدمة / شركة نقل (إدارة أسطول ورحلات وتذاكر)</option>
+                <option value="client" selected>مسافر (حجز تذاكر طيران وإدارة الحجوزات)</option>
+                <option value="provider">شركة طيران / ناقل جوي (إدارة أسطول ورحلات جوية)</option>
             </select>
         </div>
 
-        <!-- حقول إضافية خاصة بشركة النقل -->
+        <!-- حقول إضافية خاصة بشركة الطيران -->
         <div id="providerFields" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 15px; margin-bottom: 5px;">
-            <h4 style="font-size: 1rem; color: #1e40af; margin-bottom: 10px;">بيانات شركة / وكالة النقل:</h4>
+            <h4 style="font-size: 1rem; color: #1e40af; margin-bottom: 10px;">بيانات شركة الطيران / المشغل الجوي:</h4>
 
-            <div class="form-group" style="margin-bottom: 10px;">
-                <label for="company_name">اسم الشركة أو الوكالة:</label>
-                <input type="text" id="company_name" name="company_name" class="form-control" placeholder="مثال: شركة البراق للنقل والسياحة">
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px;">
+                <div class="form-group">
+                    <label for="company_name">اسم شركة الطيران:</label>
+                    <input type="text" id="company_name" name="company_name" class="form-control" placeholder="مثال: الخطوط الجوية الليبية">
+                </div>
+                <div class="form-group">
+                    <label for="iata_code">رمز IATA (إياتا):</label>
+                    <input type="text" id="iata_code" name="iata_code" class="form-control" placeholder="مثال: LN, 8U" maxlength="5">
+                </div>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
                 <div class="form-group">
-                    <label for="license_number">رقم السجل التجاري / الترخيص:</label>
-                    <input type="text" id="license_number" name="license_number" class="form-control" placeholder="CR-2026-XXXX">
+                    <label for="license_number">رقم شهادة المشغل الجوي (AOC):</label>
+                    <input type="text" id="license_number" name="license_number" class="form-control" placeholder="AOC-LY-XXXX">
                 </div>
 
                 <div class="form-group">
-                    <label for="city">المدينة:</label>
-                    <input type="text" id="city" name="city" class="form-control" placeholder="مثال: طرابلس">
+                    <label for="city">مطار / مدينة المقر الرئيسي:</label>
+                    <input type="text" id="city" name="city" class="form-control" placeholder="مثال: طرابلس (معيتيقة)">
                 </div>
             </div>
 
             <div class="form-group" style="margin-bottom: 10px;">
-                <label for="address">العنوان:</label>
-                <input type="text" id="address" name="address" class="form-control" placeholder="الشارع أو المنطقة">
+                <label for="address">عنوان المجمع الإداري / المطار:</label>
+                <input type="text" id="address" name="address" class="form-control" placeholder="المطار أو المنطقة">
             </div>
 
             <div class="form-group">
-                <label for="company_phone">هاتف خدمة عملاء الشركة:</label>
+                <label for="company_phone">هاتف خدمة عملاء الطيران:</label>
                 <input type="tel" id="company_phone" name="company_phone" class="form-control" placeholder="021XXXXXXX">
             </div>
         </div>
 
         <div class="form-group">
             <label for="name" id="nameLabel">الاسم الكامل للمسافر:</label>
-            <input type="text" id="name" name="name" class="form-control" placeholder="الاسم الثلاثي" required>
+            <input type="text" id="name" name="name" class="form-control" placeholder="الاسم الثلاثي مطابق للجواز" required>
+        </div>
+
+        <div id="passportField" class="form-group">
+            <label for="passport_number">رقم جواز السفر:</label>
+            <input type="text" id="passport_number" name="passport_number" class="form-control" placeholder="LBAXXXXXXX">
         </div>
 
         <div class="form-group">
-            <label for="email">البريد الإلكتروني:</label>
+            <label for="email">البريد الإلكتروني (لتسجيل الدخول):</label>
             <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com" required>
         </div>
 
@@ -86,16 +97,19 @@
     const roleSelect = document.getElementById('role');
     const providerFields = document.getElementById('providerFields');
     const nameLabel = document.getElementById('nameLabel');
+    const passportField = document.getElementById('passportField');
 
     roleSelect.addEventListener('change', () => {
         if (roleSelect.value === 'provider') {
             providerFields.style.display = 'block';
-            nameLabel.innerText = 'اسم ممثل الشركة / مدير الحساب:';
+            passportField.style.display = 'none';
+            nameLabel.innerText = 'اسم ممثل شركة الطيران / مدير العمليات:';
             document.getElementById('company_name').required = true;
             document.getElementById('license_number').required = true;
             document.getElementById('city').required = true;
         } else {
             providerFields.style.display = 'none';
+            passportField.style.display = 'block';
             nameLabel.innerText = 'الاسم الكامل للمسافر:';
             document.getElementById('company_name').required = false;
             document.getElementById('license_number').required = false;

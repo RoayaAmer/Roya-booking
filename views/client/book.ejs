@@ -1,75 +1,126 @@
 <%- include('../partials/header') %>
 
-<div style="max-width: 620px; margin: 20px auto;">
+<div style="max-width: 650px; margin: 20px auto;">
     <div style="margin-bottom: 15px;">
         <a href="/" class="btn btn-secondary btn-sm">
-            <i class="fa-solid fa-arrow-right"></i> العودة لقائمة الرحلات
+            <i class="fa-solid fa-arrow-right"></i> العودة لقائمة رحلات الطيران
         </a>
     </div>
 
     <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px;">
         <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
-            تأكيد حجز التذكرة
+            تأكيد حجز تذكرة الطيران
         </h2>
 
-        <!-- تفاصيل الرحلة المختارة -->
+        <!-- بطاقة تفاصيل الرحلة الجوية -->
         <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; padding: 15px; margin-bottom: 20px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <span style="font-size: 1.2rem; font-weight: bold; color: #1e40af;">
-                    <%= trip.origin %> <i class="fa-solid fa-arrow-left" style="font-size: 0.9rem; color: #6b7280;"></i> <%= trip.destination %>
+                <span style="font-size: 1.15rem; font-weight: bold; color: #1e40af;">
+                    <%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.85rem; color: #6b7280;"></i> <%= flight.destination_airport %>
                 </span>
-                <span id="unit_price" data-price="<%= trip.price %>" style="font-size: 1.15rem; font-weight: bold; color: #15803d;">
-                    <%= trip.price %> د.ل / مقعد
+                <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 3px; font-weight: bold;">
+                    <%= flight.flight_number %>
                 </span>
             </div>
 
             <div style="font-size: 0.9rem; color: #4b5563; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                <div>الناقل: <strong><%= trip.company_name %></strong></div>
-                <div>المقاعد المتاحة: <strong><%= trip.available_seats %> مقعد</strong></div>
-                <div>الحافلة: <strong><%= trip.model_name || 'حافلة سياحية' %></strong></div>
-                <div>رقم الرحلة: <strong><%= trip.trip_number %></strong></div>
+                <div>شركة الطيران: <strong><%= flight.company_name %></strong></div>
+                <div>طراز الطائرة: <strong><%= flight.model_name || 'Airbus' %></strong></div>
+                <div>نوع الرحلة: <strong><%= flight.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %></strong></div>
+                <div>الأمتعة المسموحة: <strong><%= flight.baggage_allowance %></strong></div>
                 <div style="grid-column: span 2;">
-                    الموعد: <strong><%= new Date(trip.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+                    موعد الإقلاع: <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
                 </div>
+                <% if (flight.trip_type === 'round_trip' && flight.return_departure_time) { %>
+                    <div style="grid-column: span 2; background: #fffbeb; padding: 6px 8px; border-radius: 3px; color: #92400e;">
+                        موعد رحلة العودة: <strong><%= new Date(flight.return_departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong>
+                    </div>
+                <% } %>
             </div>
         </div>
 
-        <!-- استمارة الحجز -->
-        <form action="/book/<%= trip.id %>" method="POST" class="auth-form" id="bookingForm">
+        <!-- استمارة حجز الرحلة -->
+        <form action="/book/<%= flight.id %>" method="POST" class="auth-form" id="flightBookingForm">
+            <!-- اختيار درجة السفر (Ticket Class) -->
             <div class="form-group">
-                <label for="seats_count">عدد المقاعد المطلوبة:</label>
-                <input type="number" id="seats_count" name="seats_count" class="form-control" 
-                       min="1" max="<%= Math.min(trip.available_seats, 10) %>" value="1" required>
+                <label for="ticket_class">درجة السفر وتذكرة الطيران:</label>
+                <select id="ticket_class" name="ticket_class" class="form-control" required style="font-weight: bold;">
+                    <% if (flight.economy_available_seats > 0) { %>
+                        <option value="economy" data-price="<%= flight.economy_price %>" data-seats="<%= flight.economy_available_seats %>" selected>
+                            الدرجة السياحية (Economy Class) - <%= flight.economy_price %> د.ل / للمقعد (متبقي <%= flight.economy_available_seats %>)
+                        </option>
+                    <% } %>
+                    <% if (flight.business_available_seats > 0) { %>
+                        <option value="business" data-price="<%= flight.business_price %>" data-seats="<%= flight.business_available_seats %>" <%= flight.economy_available_seats === 0 ? 'selected' : '' %>>
+                            درجة رجال الأعمال (Business Class) - <%= flight.business_price %> د.ل / للمقعد (متبقي <%= flight.business_available_seats %>)
+                        </option>
+                    <% } %>
+                </select>
             </div>
 
+            <!-- عدد المسافرين -->
             <div class="form-group">
-                <label for="passenger_name">اسم المسافر الرئيسي:</label>
+                <label for="seats_count">عدد التذاكر / المقاعد المطلوبة:</label>
+                <input type="number" id="seats_count" name="seats_count" class="form-control" min="1" max="6" value="1" required>
+                <small id="seats_info" style="color: #6b7280; font-size: 0.8rem;"></small>
+            </div>
+
+            <!-- بيانات المسافر الرئيسي -->
+            <div class="form-group">
+                <label for="passenger_name">اسم المسافر الكامل (مطابق لجواز السفر):</label>
                 <input type="text" id="passenger_name" name="passenger_name" class="form-control" 
-                       value="<%= currentUser ? currentUser.name : '' %>" placeholder="الاسم ثلاثي" required>
+                       value="<%= currentUser ? currentUser.name : '' %>" placeholder="الاسم الثلاثي باللغة الإنجليزية أو العربية" required>
             </div>
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
-                    <label for="passenger_phone">رقم هاتف المسافر:</label>
-                    <input type="tel" id="passenger_phone" name="passenger_phone" class="form-control" 
-                           value="<%= currentUser ? (currentUser.phone || '') : '' %>" placeholder="09XXXXXXXX" required>
+                    <label for="passport_number">رقم جواز السفر:</label>
+                    <input type="text" id="passport_number" name="passport_number" class="form-control" 
+                           value="<%= currentUser ? (currentUser.passport_number || '') : '' %>" placeholder="LBAXXXXXXX" required>
                 </div>
 
                 <div class="form-group">
-                    <label for="national_id">الرقم الوطني / رقم الجواز:</label>
-                    <input type="text" id="national_id" name="national_id" class="form-control" placeholder="1199XXXXXXXX" required>
+                    <label for="passenger_phone">رقم هاتف المسافر للتواصل:</label>
+                    <input type="tel" id="passenger_phone" name="passenger_phone" class="form-control" 
+                           value="<%= currentUser ? (currentUser.phone || '') : '' %>" placeholder="09XXXXXXXX" required>
                 </div>
             </div>
 
-            <!-- ملخص الحساب الفوري -->
+            <!-- ملخص التكلفة الإجمالية -->
             <div style="display: flex; justify-content: space-between; align-items: center; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 12px 15px; border-radius: 4px; margin: 10px 0;">
                 <span style="font-weight: bold; color: #065f46;">المبلغ الإجمالي المستحق:</span>
-                <span id="total_price_calc" style="font-size: 1.3rem; font-weight: bold; color: #15803d;"><%= trip.price %> د.ل</span>
+                <span id="total_price_calc" style="font-size: 1.3rem; font-weight: bold; color: #15803d;">0.00 د.ل</span>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-block" style="padding: 10px;">تأكيد الحجز</button>
+            <button type="submit" class="btn btn-primary btn-block" style="padding: 11px;">تأكيد حجز التذكرة الجوية</button>
         </form>
     </div>
 </div>
+
+<script>
+    const classSelect = document.getElementById('ticket_class');
+    const seatsInput = document.getElementById('seats_count');
+    const totalPriceEl = document.getElementById('total_price_calc');
+    const seatsInfo = document.getElementById('seats_info');
+
+    function calculateTotal() {
+        if (!classSelect || !seatsInput) return;
+        const selectedOpt = classSelect.options[classSelect.selectedIndex];
+        if (!selectedOpt) return;
+        const price = parseFloat(selectedOpt.getAttribute('data-price')) || 0;
+        const available = parseInt(selectedOpt.getAttribute('data-seats')) || 1;
+        const count = parseInt(seatsInput.value) || 1;
+
+        seatsInput.max = Math.min(available, 6);
+        seatsInfo.innerText = `الحد الأقصى المسموح للحجز الفوري: ${Math.min(available, 6)} مقاعد`;
+
+        const total = (price * count).toFixed(2);
+        totalPriceEl.innerText = `${total} د.ل`;
+    }
+
+    classSelect.addEventListener('change', calculateTotal);
+    seatsInput.addEventListener('input', calculateTotal);
+    calculateTotal();
+</script>
 
 <%- include('../partials/footer') %>

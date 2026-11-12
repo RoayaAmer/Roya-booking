@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>منصة رؤيا لحجز تذاكر السفر</title>
+    <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>منصة رؤيا لحجز تذاكر الطيران</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -15,24 +15,24 @@
         <div class="container header-container">
             <div class="brand-section">
                 <a href="/" class="brand-logo">
-                    <i class="fa-solid fa-bus"></i> رؤيا <span>بوكينج</span>
+                    <i class="fa-solid fa-plane-departure"></i> رؤيا <span>للطيران</span>
                 </a>
             </div>
 
             <!-- روابط التنقل -->
             <nav>
                 <ul class="nav-links">
-                    <li><a href="/">الرحلات المتاحة</a></li>
+                    <li><a href="/">رحلات الطيران</a></li>
                     
                     <% if (currentUser) { %>
                         <% if (currentUser.role === 'client') { %>
-                            <li><a href="/my-bookings">حجوزاتي</a></li>
+                            <li><a href="/my-bookings">تذاكري وحجوزاتي</a></li>
                         <% } else if (currentUser.role === 'provider') { %>
-                            <li><a href="/provider">لوحة المزود</a></li>
-                            <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ إضافة رحلة</a></li>
+                            <li><a href="/provider">لوحة شركة الطيران</a></li>
+                            <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة جوية</a></li>
                         <% } else if (currentUser.role === 'admin') { %>
-                            <li><a href="/admin">لوحة الإدارة</a></li>
-                            <li><a href="/admin/bookings">سجل الحجوزات</a></li>
+                            <li><a href="/admin">لوحة الملاحة والإدارة</a></li>
+                            <li><a href="/admin/bookings">سجل التذاكر والحجوزات</a></li>
                         <% } %>
                     <% } %>
                 </ul>
@@ -46,9 +46,9 @@
                         <% if (currentUser.role === 'client') { %>
                             <span class="role-pill role-client">مسافر</span>
                         <% } else if (currentUser.role === 'provider') { %>
-                            <span class="role-pill role-provider"><%= currentUser.company_name || 'مزود خدمة' %></span>
+                            <span class="role-pill role-provider"><%= currentUser.company_name || 'شركة طيران' %></span>
                         <% } else if (currentUser.role === 'admin') { %>
-                            <span class="role-pill role-admin">مدير المنصة</span>
+                            <span class="role-pill role-admin">مشرف المنصة</span>
                         <% } %>
                     </div>
                     <form action="/logout" method="POST" style="display:inline;">

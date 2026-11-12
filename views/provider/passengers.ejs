@@ -2,34 +2,32 @@
 
 <div style="margin-bottom: 15px;">
     <a href="/provider" class="btn btn-secondary btn-sm">
-        <i class="fa-solid fa-arrow-right"></i> العودة للوحة تحكم المزود
+        <i class="fa-solid fa-arrow-right"></i> العودة للوحة تحكم شركة الطيران
     </a>
 </div>
 
-<!-- بطاقة معلومات الرحلة -->
+<!-- بطاقة معلومات الرحلة الجوية -->
 <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px; margin-bottom: 20px;">
     <div style="border-bottom: 1px solid #e5e7eb; padding-bottom: 10px; margin-bottom: 12px;">
-        <span style="font-size: 0.8rem; background: #e5e7eb; color: #374151; padding: 2px 8px; border-radius: 3px; font-weight: bold;">
-            <%= trip.trip_number %>
+        <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 3px 8px; border-radius: 3px; font-weight: bold;">
+            <%= flight.flight_number %>
         </span>
         <h2 style="font-size: 1.4rem; color: #1f2937; margin-top: 5px;">
-            كشف ركاب الرحلة: <%= trip.origin %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= trip.destination %>
+            كشف ركاب الطائرة: <%= flight.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= flight.destination_airport %>
         </h2>
     </div>
 
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 0.9rem; color: #4b5563;">
-        <div>موعد الانطلاق: <strong><%= new Date(trip.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong></div>
-        <div>طراز الحافلة: <strong><%= trip.model_name || 'حافلة الشركة' %></strong></div>
-        <div>رقم اللوحة: <strong><%= trip.plate_number || 'غير مسجل' %></strong></div>
-        <div>إجمالي الركاب: <strong style="color: #1e40af;"><%= passengers.length %> راكب</strong></div>
+        <div>طراز الطائرة: <strong><%= flight.model_name %> (<%= flight.registration_code %>)</strong></div>
+        <div>نوع الرحلة: <strong><%= flight.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %></strong></div>
+        <div>موعد الإقلاع: <strong><%= new Date(flight.departure_time).toLocaleDateString('ar-LY', { weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %></strong></div>
+        <div>إجمالي الركاب المقيدين: <strong style="color: #1e40af;"><%= passengers.length %> راكب</strong></div>
     </div>
 </div>
 
 <div class="section-title">
-    <h3>قائمة المسافرين المؤكدين (Passenger Manifest)</h3>
-    <span style="font-size: 0.85rem; color: #6b7280;">
-        المقاعد المحجوزة: <%= passengers.length %> من أصل <%= trip.total_seats %>
-    </span>
+    <h3>بيان ركاب الطائرة (Flight Passenger Manifest)</h3>
+    <span style="font-size: 0.85rem; color: #6b7280;">عدد الركاب المسجلين: <%= passengers.length %></span>
 </div>
 
 <div class="table-wrapper">
@@ -37,19 +35,20 @@
         <thead>
             <tr>
                 <th>رقم المقعد</th>
+                <th>درجة السفر</th>
                 <th>اسم المسافر الكامل</th>
-                <th>الرقم الوطني / جواز السفر</th>
+                <th>رقم جواز السفر</th>
                 <th>رقم الهاتف</th>
-                <th>رقم الحجز</th>
-                <th>العميل الحاجز</th>
-                <th>حالة الحجز</th>
+                <th>رقم الحجز (PNR)</th>
+                <th>الحاجز</th>
+                <th>الحالة</th>
             </tr>
         </thead>
         <tbody>
             <% if (passengers.length === 0) { %>
                 <tr>
-                    <td colspan="7" style="text-align: center; padding: 25px; color: #6b7280;">
-                        لا توجد حجوزات أو ركاب مسجلين على هذه الرحلة حتى الآن.
+                    <td colspan="8" style="text-align: center; padding: 25px; color: #6b7280;">
+                        لا توجد حجوزات أو ركاب مسجلين على هذه الرحلة الجوية حتى الآن.
                     </td>
                 </tr>
             <% } %>
@@ -57,18 +56,21 @@
             <% passengers.forEach(function(p) { %>
                 <tr>
                     <td>
-                        <span style="background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 3px; font-weight: bold;">
-                            مقعد #<%= p.seat_number %>
-                        </span>
+                        <strong style="background: <%= p.ticket_class === 'business' ? '#fdf2f8' : '#f0fdf4' %>; color: <%= p.ticket_class === 'business' ? '#9d174d' : '#15803d' %>; padding: 3px 8px; border-radius: 3px; font-family: monospace;">
+                            <%= p.seat_number %>
+                        </strong>
+                    </td>
+                    <td>
+                        <%= p.ticket_class === 'business' ? 'رجال أعمال' : 'سياحية' %>
                     </td>
                     <td><strong><%= p.full_name %></strong></td>
-                    <td><%= p.national_id || 'غير متوفر' %></td>
+                    <td><code style="font-size: 0.9rem;"><%= p.passport_number %></code></td>
                     <td>
                         <a href="tel:<%= p.phone %>" style="color: #2563eb; text-decoration: none;">
                             <%= p.phone || '-' %>
                         </a>
                     </td>
-                    <td><strong><%= p.booking_reference %></strong></td>
+                    <td><strong style="font-family: monospace;"><%= p.booking_reference %></strong></td>
                     <td><%= p.client_name %></td>
                     <td>
                         <% if (p.booking_status === 'confirmed') { %>
