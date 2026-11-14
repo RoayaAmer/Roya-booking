@@ -114,10 +114,10 @@ const BookingModel = {
     return result.rows;
   },
 
-  // جلب سجل الحجوزات الشامل للمدير مع إمكانية الفلترة بالحالة
-  async getAllBookings(status) {
+  // جلب سجل الحجوزات الشامل للمدير مع إمكانية الفلترة بالحالة والبحث المتقدم
+  async getAllBookings(filters = {}) {
     let query = `
-      SELECT b.*, c.name AS client_name, c.phone AS client_phone,
+      SELECT b.*, c.name AS client_name, c.phone AS client_phone, c.email AS client_email,
              f.flight_number, f.origin_airport, f.destination_airport, p.company_name,
              rf.flight_number AS return_flight_number, rf.origin_airport AS return_origin_airport,
              rf.destination_airport AS return_destination_airport, rp.company_name AS return_company_name
@@ -127,12 +127,26 @@ const BookingModel = {
       JOIN providers p ON f.provider_id = p.id
       LEFT JOIN flights rf ON b.return_flight_id = rf.id
       LEFT JOIN providers rp ON rf.provider_id = rp.id
+      WHERE 1=1
     `;
     const params = [];
 
+    const status = typeof filters === 'string' ? filters : filters.status;
     if (status && ['confirmed', 'cancelled', 'disputed', 'resolved'].includes(status)) {
       params.push(status);
-      query += ' WHERE b.status = $1';
+      query += ` AND b.status = $${params.length}`;
+    }
+
+    if (typeof filters === 'object') {
+      if (filters.search && filters.search.trim() !== '') {
+        params.push(`%${filters.search.trim()}%`);
+        query += ` AND (b.booking_reference ILIKE $${params.length} OR c.name ILIKE $${params.length} OR c.phone ILIKE $${params.length} OR f.flight_number ILIKE $${params.length})`;
+      }
+
+      if (filters.provider_id && filters.provider_id !== 'all' && String(filters.provider_id).trim() !== '') {
+        params.push(parseInt(filters.provider_id));
+        query += ` AND (f.provider_id = $${params.length} OR rf.provider_id = $${params.length})`;
+      }
     }
 
     query += ' ORDER BY b.booking_date DESC';

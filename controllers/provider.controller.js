@@ -7,27 +7,86 @@ const FlightModel = require('../models/flight.model');
 const PassengerModel = require('../models/passenger.model');
 
 const ProviderController = {
-  // لوحة تحكم شركة الطيران
+  // 1. لوحة تحكم شركة الطيران (مؤشرات سريعة + ويدجات + أحدث الرحلات)
   async showDashboard(req, res) {
     try {
       const providerId = req.session.user.provider_id;
 
-      const [provider, aircrafts, flights] = await Promise.all([
+      const [provider, aircrafts, allFlightsWithStats, latestFlights] = await Promise.all([
         ProviderModel.findById(providerId),
         AircraftModel.getByProvider(providerId),
-        FlightModel.getByProviderWithStats(providerId)
+        FlightModel.getByProviderWithStats(providerId),
+        FlightModel.getByProviderWithStats(providerId, {}, 4) // أحدث 4 رحلات فقط للويدجت
       ]);
+
+      // حساب ملخصات المؤشرات
+      const totalBooked = allFlightsWithStats.reduce((acc, f) => acc + parseInt(f.total_booked || 0), 0);
+      const totalSales = allFlightsWithStats.reduce((acc, f) => acc + parseFloat(f.total_sales || 0), 0);
 
       res.render('provider/dashboard', {
         provider: provider || {},
         aircrafts,
-        flights,
+        totalFlightsCount: allFlightsWithStats.length,
+        totalBooked,
+        totalSales,
+        latestFlights,
         title: 'لوحة تحكم شركة الطيران'
       });
     } catch (err) {
       console.error('Provider dashboard error:', err);
       res.status(500).render('error', {
         message: 'خطأ في جلب بيانات لوحة شركة الطيران.'
+      });
+    }
+  },
+
+  // 2. الصفحة المستقلة لكافة الرحلات الجوية مع الفلترة المتقدمة
+  async showFlights(req, res) {
+    try {
+      const providerId = req.session.user.provider_id;
+      const { flight_number, airport, status, trip_type, aircraft_id } = req.query;
+
+      const filters = {
+        flight_number: flight_number || '',
+        airport: airport || '',
+        status: status || 'all',
+        trip_type: trip_type || 'all',
+        aircraft_id: aircraft_id || 'all'
+      };
+
+      const [flights, aircrafts] = await Promise.all([
+        FlightModel.getByProviderWithStats(providerId, filters),
+        AircraftModel.getByProvider(providerId)
+      ]);
+
+      res.render('provider/flights', {
+        flights,
+        aircrafts,
+        filters,
+        title: 'إدارة وجدول الرحلات الجوية'
+      });
+    } catch (err) {
+      console.error('Provider flights fetch error:', err);
+      res.status(500).render('error', {
+        message: 'تعذر جلب جدول الرحلات الجوية.'
+      });
+    }
+  },
+
+  // 3. الصفحة المستقلة لإدارة أسطول الطائرات
+  async showAircrafts(req, res) {
+    try {
+      const providerId = req.session.user.provider_id;
+      const aircrafts = await AircraftModel.getByProvider(providerId);
+
+      res.render('provider/aircrafts', {
+        aircrafts,
+        title: 'إدارة أسطول الطائرات'
+      });
+    } catch (err) {
+      console.error('Provider aircrafts fetch error:', err);
+      res.status(500).render('error', {
+        message: 'تعذر جلب أسطول الطائرات.'
       });
     }
   },
@@ -39,14 +98,14 @@ const ProviderController = {
 
     if (!registration_code || !model_name) {
       req.session.errorMsg = 'يرجى إدخال رمز تسجيل الطائرة وطرازها.';
-      return res.redirect('/provider');
+      return res.redirect('/provider/aircrafts');
     }
 
     try {
       const exists = await AircraftModel.existsByRegistration(registration_code, providerId);
       if (exists) {
         req.session.errorMsg = `الطائرة ذات رمز التسجيل (${registration_code.trim().toUpperCase()}) مسجلة بالفعل ضمن أسطولكم.`;
-        return res.redirect('/provider');
+        return res.redirect('/provider/aircrafts');
       }
 
       await AircraftModel.create({
@@ -58,11 +117,11 @@ const ProviderController = {
       });
 
       req.session.successMsg = `تمت إضافة الطائرة (${registration_code.trim().toUpperCase()}) بنجاح إلى أسطول شركتكم.`;
-      res.redirect('/provider');
+      res.redirect('/provider/aircrafts');
     } catch (err) {
       console.error('Add aircraft error:', err);
       req.session.errorMsg = 'تعذر إضافة الطائرة إلى الأسطول.';
-      res.redirect('/provider');
+      res.redirect('/provider/aircrafts');
     }
   },
 
@@ -71,11 +130,11 @@ const ProviderController = {
     try {
       await AircraftModel.delete(req.params.id, req.session.user.provider_id);
       req.session.successMsg = 'تم حذف الطائرة من أسطول شركتكم بنجاح.';
-      res.redirect('/provider');
+      res.redirect('/provider/aircrafts');
     } catch (err) {
       console.error('Delete aircraft error:', err);
       req.session.errorMsg = err.message || 'تعذر حذف الطائرة من الأسطول.';
-      res.redirect('/provider');
+      res.redirect('/provider/aircrafts');
     }
   },
 
@@ -89,7 +148,7 @@ const ProviderController = {
 
       if (!flight) {
         req.session.errorMsg = 'الرحلة غير موجودة أو غير تابعة لشركتكم.';
-        return res.redirect('/provider');
+        return res.redirect('/provider/flights');
       }
 
       const passengers = await PassengerModel.getByFlight(flightId);
@@ -180,7 +239,7 @@ const ProviderController = {
         baggage_allowance: baggage
       });
 
-      // 2. إذا كانت ذهاب وعودة، ندرج رحلة العودة المقابلة كرحلة طيران مستقلة تماماً بمسار معكوس
+      // 2. إذا كانت ذهاب وعودة، ندرج رحلة العودة المقابلة كمسار مستقل معاكس
       if (trip_type === 'round_trip' && return_departure_time && return_arrival_time) {
         const retNum = (return_flight_number && return_flight_number.trim() !== '')
           ? return_flight_number.trim().toUpperCase()
@@ -190,7 +249,7 @@ const ProviderController = {
           provider_id: providerId,
           aircraft_id,
           flight_number: retNum,
-          origin_airport: destination_airport, // مسار معاكس
+          origin_airport: destination_airport,
           destination_airport: origin_airport,
           departure_time: return_departure_time,
           arrival_time: return_arrival_time,
@@ -206,7 +265,7 @@ const ProviderController = {
         ? 'تمت جدولة رحلتي الذهاب والعودة المستقلتين بنجاح!'
         : `تمت جدولة الرحلة الجوية رقم (${flight_number.trim().toUpperCase()}) بنجاح!`;
 
-      res.redirect('/provider');
+      res.redirect('/provider/flights');
     } catch (err) {
       console.error('Add flight error:', err);
       req.session.errorMsg = 'فشل في حفظ الرحلة الجوية. تأكد من عدم تكرار أرقام الرحلات.';
@@ -219,11 +278,12 @@ const ProviderController = {
     try {
       await FlightModel.toggleStatus(req.params.id, req.session.user.provider_id);
       req.session.successMsg = 'تم تحديث حالة الرحلة الجوية بنجاح.';
-      res.redirect('/provider');
+      const redirectUrl = req.headers.referer || '/provider/flights';
+      res.redirect(redirectUrl);
     } catch (err) {
       console.error('Toggle flight error:', err);
       req.session.errorMsg = 'تعذر تحديث حالة الرحلة.';
-      res.redirect('/provider');
+      res.redirect('/provider/flights');
     }
   }
 };

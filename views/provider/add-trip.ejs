@@ -30,7 +30,12 @@
 
             <!-- اختيار الطائرة من الأسطول -->
             <div class="form-group">
-                <label for="aircraft_id">الطائرة المخصصة من الأسطول:</label>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                    <label for="aircraft_id" style="margin-bottom: 0;">الطائرة المخصصة من الأسطول:</label>
+                    <a href="/provider#aircraft-section" style="font-size: 0.85rem; color: #2563eb; text-decoration: underline;">
+                        + إدارة وإضافة طائرات الأسطول
+                    </a>
+                </div>
                 <select id="aircraft_id" name="aircraft_id" class="form-control" required>
                     <% if (aircrafts.length > 0) { %>
                         <% aircrafts.forEach(function(a) { %>

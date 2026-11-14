@@ -1,0 +1,128 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>إدارة أسطول الطائرات (Aircraft Fleet)</h2>
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal; margin-top: 2px;">
+            تسجيل وتخصيص طائرات الشركة وتحديد السعة المقعدية وتجهيزها للرحلات المجدولة
+        </p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <a href="/provider" class="btn btn-secondary btn-sm">العودة للوحة التحكم</a>
+        <a href="/provider/flights" class="btn btn-secondary btn-sm">جدول الرحلات</a>
+    </div>
+</div>
+
+<!-- نموذج إضافة طائرة جديدة للأسطول -->
+<div id="add-card" style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px; margin-bottom: 25px;">
+    <h3 style="font-size: 1.1rem; color: #1f2937; margin-bottom: 14px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+        <i class="fa-solid fa-circle-plus" style="color: #2563eb;"></i> إضافة طائرة جديدة إلى أسطول الشركة
+    </h3>
+    
+    <form action="/provider/aircraft/add" method="POST">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="registration_code" style="font-size: 0.85rem; font-weight: bold; color: #374151;">رمز تسجيل الطائرة (ذيل الطائرة):</label>
+                <input type="text" id="registration_code" name="registration_code" class="form-control" placeholder="مثال: 5A-LAW أو 5A-ONR" required style="font-family: monospace; text-transform: uppercase;">
+                <small style="color: #6b7280; font-size: 0.75rem;">رمز التسجيل المدني الليبي أو الدولي للطائرة</small>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="model_name" style="font-size: 0.85rem; font-weight: bold; color: #374151;">طراز الطائرة والشركة المصنعة:</label>
+                <input type="text" id="model_name" name="model_name" list="aircraftModels" class="form-control" placeholder="مثال: Airbus A320-200" required>
+                <datalist id="aircraftModels">
+                    <option value="Airbus A320-200">
+                    <option value="Airbus A321neo">
+                    <option value="Airbus A330-200">
+                    <option value="Airbus A330-300">
+                    <option value="Boeing 737-800">
+                    <option value="Boeing 737-MAX8">
+                    <option value="Boeing 777-300ER">
+                    <option value="Embraer E190">
+                    <option value="Bombardier CRJ-900">
+                    <option value="ATR 72-600">
+                </datalist>
+                <small style="color: #6b7280; font-size: 0.75rem;">اختر من القائمة أو اكتب الطراز يدوياً</small>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="economy_seats" style="font-size: 0.85rem; font-weight: bold; color: #374151;">مقاعد الدرجة السياحية (Economy):</label>
+                <input type="number" id="economy_seats" name="economy_seats" class="form-control" value="120" min="10" max="600" required>
+            </div>
+
+            <div class="form-group" style="margin-bottom: 0;">
+                <label for="business_seats" style="font-size: 0.85rem; font-weight: bold; color: #374151;">مقاعد درجة رجال الأعمال (Business):</label>
+                <input type="number" id="business_seats" name="business_seats" class="form-control" value="16" min="0" max="100" required>
+            </div>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 8px 18px;">
+                <i class="fa-solid fa-check"></i> حفظ وإضافة الطائرة للأسطول
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- جدول أسطول الطائرات المسجلة -->
+<div class="section-title">
+    <h3>قائمة طائرات الأسطول المسجلة (<%= aircrafts.length %> طائرة)</h3>
+</div>
+
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>رمز التسجيل (ذيل الطائرة)</th>
+                <th>طراز الطائرة</th>
+                <th>مقاعد الدرجة السياحية</th>
+                <th>مقاعد رجال الأعمال</th>
+                <th>السعة المقعدية الكلية</th>
+                <th>الرحلات المجدولة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (aircrafts.length === 0) { %>
+                <tr>
+                    <td colspan="7" style="text-align: center; color: #6b7280; padding: 25px;">
+                        لم تقم بتسجيل أي طائرات بعد في أسطولك. استخدم النموذج أعلاه لإضافة الطائرة الأولى.
+                    </td>
+                </tr>
+            <% } %>
+
+            <% aircrafts.forEach(function(a) { %>
+                <tr>
+                    <td><strong style="font-family: monospace; color: #1e40af; font-size: 1rem;"><%= a.registration_code %></strong></td>
+                    <td><strong><%= a.model_name %></strong></td>
+                    <td><%= a.economy_seats %> مقعد</td>
+                    <td><strong style="color: #9d174d;"><%= a.business_seats %> مقعد</strong></td>
+                    <td><strong><%= (parseInt(a.economy_seats || 0) + parseInt(a.business_seats || 0)) %> مقعد</strong></td>
+                    <td>
+                        <% const fc = parseInt(a.flights_count || 0); %>
+                        <% if (fc > 0) { %>
+                            <span class="badge badge-active"><%= fc %> رحلة مسندة</span>
+                        <% } else { %>
+                            <span style="color: #6b7280; font-size: 0.85rem;">جاهزة للجدولة</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <% if (parseInt(a.flights_count || 0) === 0 && aircrafts.length > 1) { %>
+                            <form action="/provider/aircraft/delete/<%= a.id %>" method="POST" style="display:inline;" onsubmit="return confirm('هل أنت متأكد من حذف هذه الطائرة من الأسطول؟');">
+                                <button type="submit" class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 0.8rem;">
+                                    <i class="fa-solid fa-trash"></i> حذف
+                                </button>
+                            </form>
+                        <% } else if (parseInt(a.flights_count || 0) > 0) { %>
+                            <small style="color: #6b7280;">قيد التشغيل</small>
+                        <% } else { %>
+                            <small style="color: #6b7280;">الطائرة الأساسية</small>
+                        <% } %>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>

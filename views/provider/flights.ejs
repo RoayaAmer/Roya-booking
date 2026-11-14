@@ -1,0 +1,151 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>جدول وإدارة كافة الرحلات الجوية</h2>
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal; margin-top: 2px;">
+            استعراض رحلات الطيران ومتابعة نسب الامتلاء وكشوفات الركاب والتحكم في توفر الرحلات
+        </p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <a href="/provider" class="btn btn-secondary btn-sm">العودة للوحة التحكم</a>
+        <a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة جوية جديدة</a>
+    </div>
+</div>
+
+<!-- صندوق الفلترة والبحث السريع -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 14px 18px; margin-bottom: 20px;">
+    <form action="/provider/flights" method="GET" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+        <div style="flex: 1; min-width: 130px;">
+            <label for="flight_number" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">رقم الرحلة:</label>
+            <input type="text" id="flight_number" name="flight_number" class="form-control" value="<%= filters.flight_number || '' %>" placeholder="مثال: 8U-312" style="padding: 6px 10px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1.2; min-width: 140px;">
+            <label for="airport" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">المطار أو المدينة:</label>
+            <input type="text" id="airport" name="airport" class="form-control" value="<%= filters.airport || '' %>" placeholder="مثال: معيتيقة، القاهرة..." style="padding: 6px 10px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1; min-width: 120px;">
+            <label for="trip_type" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">نوع الرحلة:</label>
+            <select id="trip_type" name="trip_type" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all" <%= filters.trip_type === 'all' ? 'selected' : '' %>>كافة الأنواع</option>
+                <option value="one_way" <%= filters.trip_type === 'one_way' ? 'selected' : '' %>>ذهاب فقط</option>
+                <option value="round_trip" <%= filters.trip_type === 'round_trip' ? 'selected' : '' %>>ذهاب وعودة</option>
+            </select>
+        </div>
+
+        <div style="flex: 1; min-width: 120px;">
+            <label for="status" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">حالة الرحلة:</label>
+            <select id="status" name="status" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>كافة الحالات</option>
+                <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>مجدولة (متاحة)</option>
+                <option value="delayed" <%= filters.status === 'delayed' ? 'selected' : '' %>>متأخرة</option>
+                <option value="blocked" <%= filters.status === 'blocked' ? 'selected' : '' %>>موقوفة</option>
+            </select>
+        </div>
+
+        <div style="flex: 1.2; min-width: 140px;">
+            <label for="aircraft_id" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">الطائرة المخصصة:</label>
+            <select id="aircraft_id" name="aircraft_id" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all" <%= filters.aircraft_id === 'all' ? 'selected' : '' %>>كافة أسطول الطائرات</option>
+                <% aircrafts.forEach(function(a) { %>
+                    <option value="<%= a.id %>" <%= String(filters.aircraft_id) === String(a.id) ? 'selected' : '' %>>
+                        <%= a.registration_code %> - <%= a.model_name %>
+                    </option>
+                <% }); %>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 14px;">
+                <i class="fa-solid fa-filter"></i> تطبيق الفلترة
+            </button>
+            <a href="/provider/flights" class="btn btn-secondary btn-sm" style="padding: 7px 12px;">
+                إعادة ضبط
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- جدول الرحلات الجوية الشامل -->
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>رقم الرحلة</th>
+                <th>نوع الرحلة</th>
+                <th>مسار الطيران</th>
+                <th>الطائرة المخصصة</th>
+                <th>موعد الإقلاع</th>
+                <th>السياحية (محجوز/كلي)</th>
+                <th>رجال الأعمال (محجوز/كلي)</th>
+                <th>إجمالي المبيعات</th>
+                <th>الحالة</th>
+                <th>الإجراءات</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (flights.length === 0) { %>
+                <tr>
+                    <td colspan="10" style="text-align: center; padding: 25px; color: #6b7280;">
+                        لا توجد رحلات مطابقة لمعايير البحث والفلترة المحددة.
+                    </td>
+                </tr>
+            <% } %>
+
+            <% flights.forEach(function(f) { %>
+                <tr>
+                    <td><strong style="color: #1e40af;"><%= f.flight_number %></strong></td>
+                    <td>
+                        <%= f.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
+                    </td>
+                    <td>
+                        <strong><%= f.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= f.destination_airport %></strong>
+                    </td>
+                    <td>
+                        <%= f.model_name || 'Airbus' %> <small style="color: #6b7280;">(<%= f.registration_code %>)</small>
+                    </td>
+                    <td>
+                        <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                    </td>
+                    <td>
+                        <%= f.economy_booked %> / <%= (f.economy_available_seats + parseInt(f.economy_booked || 0)) %>
+                    </td>
+                    <td>
+                        <strong style="color: #9d174d;"><%= f.business_booked %> / <%= (f.business_available_seats + parseInt(f.business_booked || 0)) %></strong>
+                    </td>
+                    <td>
+                        <%= parseFloat(f.total_sales || 0).toFixed(2) %> د.ل
+                    </td>
+                    <td>
+                        <% if (f.status === 'active') { %>
+                            <span class="badge badge-active">مجدولة</span>
+                        <% } else if (f.status === 'delayed') { %>
+                            <span class="badge badge-disputed">متأخرة</span>
+                        <% } else { %>
+                            <span class="badge badge-blocked">موقوفة</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <div style="display: flex; gap: 6px; align-items: center;">
+                            <a href="/provider/flights/<%= f.id %>/passengers" class="btn btn-secondary btn-sm">
+                                كشف الركاب (<%= f.total_booked %>)
+                            </a>
+
+                            <form action="/provider/toggle-flight/<%= f.id %>" method="POST" style="display:inline;">
+                                <% if (f.status === 'active') { %>
+                                    <button type="submit" class="btn btn-danger btn-sm">إيقاف</button>
+                                <% } else { %>
+                                    <button type="submit" class="btn btn-primary btn-sm">تفعيل</button>
+                                <% } %>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>

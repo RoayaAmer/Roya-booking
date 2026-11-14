@@ -1,44 +1,69 @@
 <%- include('../partials/header') %>
 
-<!-- ملف بيانات شركة الطيران -->
+<!-- ملف بيانات شركة الطيران المقتضب -->
 <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px; margin-bottom: 20px;">
     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 12px;">
         <div>
-            <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 4px;">
+            <h2 style="font-size: 1.35rem; color: #1f2937; margin-bottom: 4px;">
                 <%= provider.company_name %> 
-                <span style="font-size: 0.9rem; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
+                <span style="font-size: 0.85rem; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
                     رمز IATA: <%= provider.iata_code %>
                 </span>
             </h2>
-            <span style="font-size: 0.9rem; color: #6b7280;">
-                مدير العمليات الجوية: <strong><%= currentUser.name %></strong>
+            <span style="font-size: 0.85rem; color: #6b7280;">
+                مدير العمليات الجوية: <strong><%= currentUser.name %></strong> | رخصة المشغل: <strong><%= provider.license_number %></strong>
             </span>
         </div>
-        <div>
-            <a href="/provider/add-trip" class="btn btn-primary">+ جدولة رحلة جوية جديدة</a>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <a href="/provider/add-trip" class="btn btn-primary btn-sm">
+                <i class="fa-solid fa-plus"></i> جدولة رحلة جديدة
+            </a>
+            <a href="/provider/aircrafts" class="btn btn-secondary btn-sm">
+                <i class="fa-solid fa-plane"></i> أسطول الطائرات (<%= aircrafts.length %>)
+            </a>
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; font-size: 0.9rem; color: #4b5563;">
-        <div>رخصة المشغل الجوي (AOC): <strong><%= provider.license_number %></strong></div>
-        <div>المطار / المقر الرئيسي: <strong><%= provider.city %></strong></div>
-        <div>هاتف خدمة العملاء: <strong><%= provider.phone %></strong></div>
-        <div>العنوان: <strong><%= provider.address || 'مجمع المطار' %></strong></div>
+    <!-- بطاقات الإجراءات السريعة (Quick Actions) -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px;">
+        <a href="/provider/flights" style="display: flex; align-items: center; gap: 10px; background: #f9fafb; border: 1px solid #e5e7eb; padding: 10px 14px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+            <i class="fa-solid fa-calendar-days" style="color: #2563eb; font-size: 1.2rem;"></i>
+            <div>
+                <strong style="font-size: 0.9rem; display: block;">إدارة كافة الرحلات</strong>
+                <small style="color: #6b7280;">بحث وفلترة وكشوفات الركاب</small>
+            </div>
+        </a>
+
+        <a href="/provider/add-trip" style="display: flex; align-items: center; gap: 10px; background: #f9fafb; border: 1px solid #e5e7eb; padding: 10px 14px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+            <i class="fa-solid fa-circle-plus" style="color: #059669; font-size: 1.2rem;"></i>
+            <div>
+                <strong style="font-size: 0.9rem; display: block;">جدولة رحلة جوية</strong>
+                <small style="color: #6b7280;">إضافة مسار ذهاب أو عودة</small>
+            </div>
+        </a>
+
+        <a href="/provider/aircrafts" style="display: flex; align-items: center; gap: 10px; background: #f9fafb; border: 1px solid #e5e7eb; padding: 10px 14px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+            <i class="fa-solid fa-plane-departure" style="color: #7c3aed; font-size: 1.2rem;"></i>
+            <div>
+                <strong style="font-size: 0.9rem; display: block;">إدارة أسطول الطائرات</strong>
+                <small style="color: #6b7280;">إضافة وتعديل سعة الطائرات</small>
+            </div>
+        </a>
     </div>
 </div>
 
-<!-- إحصائيات شركة الطيران -->
-<div class="dashboard-stats">
+<!-- ودجات المؤشرات والإحصائيات (Stat Widgets) -->
+<div class="dashboard-stats" style="margin-bottom: 25px;">
     <div class="stat-card">
         <div class="stat-details">
-            <h3><%= flights.length %></h3>
+            <h3><%= totalFlightsCount %></h3>
             <p>إجمالي الرحلات الجوية</p>
         </div>
     </div>
 
     <div class="stat-card">
         <div class="stat-details">
-            <h3><%= flights.reduce((acc, f) => acc + parseInt(f.total_booked || 0), 0) %></h3>
+            <h3><%= totalBooked %></h3>
             <p>إجمالي الركاب المسافرين</p>
         </div>
     </div>
@@ -52,90 +77,108 @@
 
     <div class="stat-card">
         <div class="stat-details">
-            <h3><%= flights.reduce((acc, f) => acc + (parseFloat(f.total_sales || 0)), 0).toFixed(2) %> د.ل</h3>
+            <h3><%= totalSales.toFixed(2) %> د.ل</h3>
             <p>إجمالي مبيعات التذاكر</p>
         </div>
     </div>
 </div>
 
-<!-- جدول الرحلات الجوية لشركة الطيران -->
-<div class="section-title">
-    <h3>جدول الرحلات الجوية وكشوفات ركاب الطائرات</h3>
+<!-- ودجت أحدث الرحلات المجدولة (Latest Trips Widget) -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px; margin-bottom: 25px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+        <h3 style="font-size: 1.1rem; color: #1f2937; margin: 0;">
+            <i class="fa-solid fa-clock-rotate-left" style="color: #2563eb;"></i> أحدث الرحلات الجوية المجدولة
+        </h3>
+        <a href="/provider/flights" style="font-size: 0.85rem; color: #2563eb; text-decoration: none; font-weight: 600;">
+            عرض كافة الرحلات مع الفلترة (<%= totalFlightsCount %>) <i class="fa-solid fa-arrow-left"></i>
+        </a>
+    </div>
+
+    <div class="table-wrapper">
+        <table class="table" style="margin-bottom: 0;">
+            <thead>
+                <tr>
+                    <th>رقم الرحلة</th>
+                    <th>النوع</th>
+                    <th>المسار الجوي</th>
+                    <th>الطائرة</th>
+                    <th>موعد الإقلاع</th>
+                    <th>الركاب المحجوزين</th>
+                    <th>الحالة</th>
+                    <th>الإجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (latestFlights.length === 0) { %>
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 20px; color: #6b7280;">
+                            لا توجد أي رحلات مجدولة حالياً. انقر على "جدولة رحلة جوية" للبدء.
+                        </td>
+                    </tr>
+                <% } %>
+                <% latestFlights.forEach(function(f) { %>
+                    <tr>
+                        <td><strong style="color: #1e40af;"><%= f.flight_number %></strong></td>
+                        <td><%= f.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %></td>
+                        <td>
+                            <strong><%= f.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.8rem;"></i> <%= f.destination_airport %></strong>
+                        </td>
+                        <td><%= f.model_name || 'Airbus' %> <small style="color: #6b7280;">(<%= f.registration_code %>)</small></td>
+                        <td>
+                            <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                        </td>
+                        <td><strong><%= f.total_booked %> مسافر</strong></td>
+                        <td>
+                            <% if (f.status === 'active') { %>
+                                <span class="badge badge-active">مجدولة</span>
+                            <% } else if (f.status === 'delayed') { %>
+                                <span class="badge badge-disputed">متأخرة</span>
+                            <% } else { %>
+                                <span class="badge badge-blocked">موقوفة</span>
+                            <% } %>
+                        </td>
+                        <td>
+                            <a href="/provider/flights/<%= f.id %>/passengers" class="btn btn-secondary btn-sm" style="padding: 2px 7px; font-size: 0.8rem;">
+                                كشف الركاب
+                            </a>
+                        </td>
+                    </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<div class="table-wrapper">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>رقم الرحلة</th>
-                <th>نوع الرحلة</th>
-                <th>مسار الطيران</th>
-                <th>الطائرة المخصصة</th>
-                <th>موعد الإقلاع</th>
-                <th>السياحية (محجوز/كلي)</th>
-                <th>رجال الأعمال (محجوز/كلي)</th>
-                <th>الحالة</th>
-                <th>الإجراءات</th>
-            </tr>
-        </thead>
-        <tbody>
-            <% if (flights.length === 0) { %>
-                <tr>
-                    <td colspan="9" style="text-align: center; padding: 25px; color: #6b7280;">
-                        لم تقم بجدولة أي رحلات جوية بعد. اضغط على "+ جدولة رحلة جوية جديدة" للبدء.
-                    </td>
-                </tr>
-            <% } %>
+<!-- ودجت ملخص أسطول الطائرات (Fleet Widget) -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+        <h3 style="font-size: 1.1rem; color: #1f2937; margin: 0;">
+            <i class="fa-solid fa-plane" style="color: #7c3aed;"></i> نظرة سريعة على أسطول الطائرات
+        </h3>
+        <a href="/provider/aircrafts" style="font-size: 0.85rem; color: #7c3aed; text-decoration: none; font-weight: 600;">
+            إدارة الأسطول وإضافة طائرات (<%= aircrafts.length %>) <i class="fa-solid fa-arrow-left"></i>
+        </a>
+    </div>
 
-            <% flights.forEach(function(f) { %>
-                <tr>
-                    <td><strong style="color: #1e40af;"><%= f.flight_number %></strong></td>
-                    <td>
-                        <%= f.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
-                    </td>
-                    <td>
-                        <strong><%= f.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= f.destination_airport %></strong>
-                    </td>
-                    <td>
-                        <%= f.model_name || 'Airbus' %> <small style="color: #6b7280;">(<%= f.registration_code %>)</small>
-                    </td>
-                    <td>
-                        <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
-                    </td>
-                    <td>
-                        <%= f.economy_booked %> / <%= (f.economy_available_seats + parseInt(f.economy_booked || 0)) %>
-                    </td>
-                    <td>
-                        <strong style="color: #9d174d;"><%= f.business_booked %> / <%= (f.business_available_seats + parseInt(f.business_booked || 0)) %></strong>
-                    </td>
-                    <td>
-                        <% if (f.status === 'active') { %>
-                            <span class="badge badge-active">مجدولة</span>
-                        <% } else if (f.status === 'delayed') { %>
-                            <span class="badge badge-disputed">متأخرة</span>
-                        <% } else { %>
-                            <span class="badge badge-blocked">موقوفة</span>
-                        <% } %>
-                    </td>
-                    <td>
-                        <div style="display: flex; gap: 6px; align-items: center;">
-                            <a href="/provider/flights/<%= f.id %>/passengers" class="btn btn-secondary btn-sm">
-                                كشف الركاب (<%= f.total_booked %>)
-                            </a>
-
-                            <form action="/provider/toggle-flight/<%= f.id %>" method="POST" class="toggle-trip-form" style="display:inline;">
-                                <% if (f.status === 'active') { %>
-                                    <button type="submit" class="btn btn-danger btn-sm">إيقاف</button>
-                                <% } else { %>
-                                    <button type="submit" class="btn btn-primary btn-sm">تفعيل</button>
-                                <% } %>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-            <% }); %>
-        </tbody>
-    </table>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+        <% aircrafts.forEach(function(a) { %>
+            <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; padding: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <strong style="font-family: monospace; color: #1e40af; font-size: 1rem;"><%= a.registration_code %></strong>
+                    <% const fc = parseInt(a.flights_count || 0); %>
+                    <% if (fc > 0) { %>
+                        <span class="badge badge-active"><%= fc %> رحلة</span>
+                    <% } else { %>
+                        <span style="font-size: 0.75rem; color: #6b7280;">جاهزة</span>
+                    <% } %>
+                </div>
+                <div style="font-size: 0.9rem; font-weight: 600; color: #374151; margin-bottom: 4px;"><%= a.model_name %></div>
+                <div style="font-size: 0.8rem; color: #6b7280;">
+                    السياحية: <strong><%= a.economy_seats %></strong> | رجال الأعمال: <strong><%= a.business_seats %></strong>
+                </div>
+            </div>
+        <% }); %>
+    </div>
 </div>
 
 <%- include('../partials/footer') %>

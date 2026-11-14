@@ -33,13 +33,16 @@
                 <ul class="nav-links">
                     <% if (currentUser && currentUser.role === 'provider') { %>
                         <!-- روابط شركة الطيران فقط -->
-                        <li><a href="/provider">لوحة شركة الطيران</a></li>
-                        <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة جوية</a></li>
+                        <li><a href="/provider">لوحة التحكم</a></li>
+                        <li><a href="/provider/flights">جدول الرحلات</a></li>
+                        <li><a href="/provider/aircrafts">أسطول الطائرات</a></li>
+                        <li><a href="/provider/add-trip" class="btn btn-primary btn-sm">+ جدولة رحلة</a></li>
                     <% } else if (currentUser && currentUser.role === 'admin') { %>
                         <!-- روابط مدير النظام فقط -->
-                        <li><a href="/admin">لوحة الملاحة والإدارة</a></li>
-                        <li><a href="/admin/bookings">سجل التذاكر والحجوزات</a></li>
-                        <li><a href="/admin/providers">إدارة شركات الطيران</a></li>
+                        <li><a href="/admin">لوحة الملاحة</a></li>
+                        <li><a href="/admin/flights">مراقبة الرحلات</a></li>
+                        <li><a href="/admin/bookings">سجل التذاكر</a></li>
+                        <li><a href="/admin/providers">شركات الطيران</a></li>
                     <% } else { %>
                         <!-- روابط المسافر والزوار -->
                         <li><a href="/">رحلات الطيران المتاحة</a></li>

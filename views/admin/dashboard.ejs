@@ -3,18 +3,52 @@
 <div class="section-title">
     <div>
         <h2>لوحة القيادة والملاحة الجوية المركزية</h2>
-        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal;">
-            مرحباً بك <strong><%= currentUser.name %></strong> — مؤشرات حركة الطيران ومبيعات التذاكر لكافة الشركات
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal; margin-top: 2px;">
+            مرحباً بك <strong><%= currentUser.name %></strong> — مؤشرات حركة الطيران ومبيعات التذاكر والرقابة على العمليات
         </p>
     </div>
-    <div style="display: flex; gap: 8px;">
-        <a href="/admin/providers" class="btn btn-primary btn-sm">إدارة شركات الطيران</a>
-        <a href="/admin/bookings" class="btn btn-secondary btn-sm">سجل التذاكر والحجوزات</a>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="/admin/flights" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-plane"></i> مراقبة الرحلات
+        </a>
+        <a href="/admin/bookings" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-ticket"></i> سجل التذاكر
+        </a>
+        <a href="/admin/providers" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-building"></i> شركات الطيران
+        </a>
     </div>
 </div>
 
-<!-- إحصائيات حركة الطيران الشاملة -->
-<div class="dashboard-stats">
+<!-- بطاقات الإجراءات السريعة لمدير النظام (Quick Actions) -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 25px;">
+    <a href="/admin/flights" style="display: flex; align-items: center; gap: 12px; background: white; border: 1px solid #d1d5db; padding: 12px 16px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+        <i class="fa-solid fa-route" style="color: #2563eb; font-size: 1.3rem;"></i>
+        <div>
+            <strong style="font-size: 0.9rem; display: block;">مراقبة كافة الرحلات</strong>
+            <small style="color: #6b7280;">جدول الرحلات والفلترة والتعليق</small>
+        </div>
+    </a>
+
+    <a href="/admin/bookings" style="display: flex; align-items: center; gap: 12px; background: white; border: 1px solid #d1d5db; padding: 12px 16px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+        <i class="fa-solid fa-ticket" style="color: #059669; font-size: 1.3rem;"></i>
+        <div>
+            <strong style="font-size: 0.9rem; display: block;">سجل التذاكر والنزاعات</strong>
+            <small style="color: #6b7280;">متابعة الحجوزات والشكاوى</small>
+        </div>
+    </a>
+
+    <a href="/admin/providers" style="display: flex; align-items: center; gap: 12px; background: white; border: 1px solid #d1d5db; padding: 12px 16px; border-radius: 4px; color: #1f2937; text-decoration: none;">
+        <i class="fa-solid fa-building-circle-check" style="color: #7c3aed; font-size: 1.3rem;"></i>
+        <div>
+            <strong style="font-size: 0.9rem; display: block;">إدارة شركات الطيران</strong>
+            <small style="color: #6b7280;">اعتماد الرخص والمشغلين</small>
+        </div>
+    </a>
+</div>
+
+<!-- ودجات المؤشرات العامة للمنظومة (Stat Widgets) -->
+<div class="dashboard-stats" style="margin-bottom: 25px;">
     <div class="stat-card">
         <div class="stat-details">
             <h3><%= stats.total_bookings %></h3>
@@ -51,84 +85,106 @@
     </div>
 </div>
 
-<div class="section-title">
-    <h3>أحدث حجوزات التذاكر عبر المنصة</h3>
-    <a href="/admin/bookings" style="font-size: 0.85rem; color: #2563eb; text-decoration: none;">
-        عرض كافة التذاكر <i class="fa-solid fa-arrow-left"></i>
-    </a>
+<!-- ودجت أحدث تذاكر الطيران (Latest Bookings Widget) -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px; margin-bottom: 25px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+        <h3 style="font-size: 1.1rem; color: #1f2937; margin: 0;">
+            <i class="fa-solid fa-clock-rotate-left" style="color: #059669;"></i> أحدث تذاكر الطيران الصادرة عبر المنصة
+        </h3>
+        <a href="/admin/bookings" style="font-size: 0.85rem; color: #059669; text-decoration: none; font-weight: 600;">
+            عرض سجل كافة التذاكر والنزاعات (<%= stats.total_bookings %>) <i class="fa-solid fa-arrow-left"></i>
+        </a>
+    </div>
+
+    <div class="table-wrapper">
+        <table class="table" style="margin-bottom: 0;">
+            <thead>
+                <tr>
+                    <th>رقم الحجز (PNR)</th>
+                    <th>المسافر</th>
+                    <th>شركة الطيران</th>
+                    <th>رقم الرحلة</th>
+                    <th>المسار الجوي</th>
+                    <th>المقاعد</th>
+                    <th>المبلغ الإجمالي</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                <% if (latestBookings.length === 0) { %>
+                    <tr>
+                        <td colspan="8" style="text-align: center; padding: 20px; color: #6b7280;">
+                            لا توجد أي حجوزات تذاكر مسجلة حتى الآن.
+                        </td>
+                    </tr>
+                <% } %>
+                <% latestBookings.forEach(function(b) { %>
+                    <tr>
+                        <td><strong style="color: #1e40af; font-family: monospace;"><%= b.booking_reference %></strong></td>
+                        <td>
+                            <strong><%= b.client_name %></strong>
+                            <div style="color: #6b7280; font-size: 0.75rem;"><%= b.client_email %></div>
+                        </td>
+                        <td><%= b.company_name %></td>
+                        <td><strong><%= b.flight_number %></strong></td>
+                        <td>
+                            <strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.8rem;"></i> <%= b.destination_airport %></strong>
+                        </td>
+                        <td><%= b.seats_count %> مقعد</td>
+                        <td><strong><%= parseFloat(b.total_price).toFixed(2) %> د.ل</strong></td>
+                        <td>
+                            <% if (b.status === 'confirmed') { %>
+                                <span class="badge badge-active">مؤكدة</span>
+                            <% } else if (b.status === 'disputed') { %>
+                                <span class="badge badge-disputed">نزاع</span>
+                            <% } else if (b.status === 'cancelled') { %>
+                                <span class="badge badge-blocked">ملغاة</span>
+                            <% } else { %>
+                                <span class="badge badge-active"><%= b.status %></span>
+                            <% } %>
+                        </td>
+                    </tr>
+                <% }); %>
+            </tbody>
+        </table>
+    </div>
 </div>
 
-<div class="table-wrapper">
-    <table class="table">
-        <thead>
-            <tr>
-                <th>رقم الحجز (PNR)</th>
-                <th>المسافر</th>
-                <th>شركة الطيران</th>
-                <th>رقم الرحلة</th>
-                <th>مسار الطيران</th>
-                <th>نوع الرحلة والدرجة</th>
-                <th>المقاعد</th>
-                <th>المبلغ</th>
-                <th>التاريخ</th>
-                <th>الحالة</th>
-                <th>معالجة الحالة</th>
-            </tr>
-        </thead>
-        <tbody>
-            <% if (bookings.length === 0) { %>
-                <tr>
-                    <td colspan="11" style="text-align: center; padding: 25px; color: #6b7280;">
-                        لا توجد أي حجوزات طيران في المنظومة حالياً.
-                    </td>
-                </tr>
-            <% } %>
+<!-- ودجت نظرة سريعة على شركات الطيران النشطة (Airlines Widget) -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 18px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px;">
+        <h3 style="font-size: 1.1rem; color: #1f2937; margin: 0;">
+            <i class="fa-solid fa-building" style="color: #7c3aed;"></i> شركات الطيران المسجلة في المنظومة
+        </h3>
+        <a href="/admin/providers" style="font-size: 0.85rem; color: #7c3aed; text-decoration: none; font-weight: 600;">
+            إدارة كافة شركات الطيران والترخيص (<%= stats.total_providers %>) <i class="fa-solid fa-arrow-left"></i>
+        </a>
+    </div>
 
-            <% bookings.forEach(function(b) { %>
-                <tr>
-                    <td><strong style="color: #1e40af; font-family: monospace;"><%= b.booking_reference %></strong></td>
-                    <td>
-                        <div><strong><%= b.client_name %></strong></div>
-                        <small style="color: #6b7280;"><%= b.client_email %></small>
-                    </td>
-                    <td><%= b.company_name %></td>
-                    <td><strong><%= b.flight_number %></strong></td>
-                    <td>
-                        <strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination_airport %></strong>
-                    </td>
-                    <td>
-                        <%= b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
-                        (<%= b.ticket_class === 'business' ? 'رجال أعمال' : 'سياحية' %>)
-                    </td>
-                    <td><%= b.seats_count %></td>
-                    <td><strong style="color: #15803d;"><%= b.total_price %> د.ل</strong></td>
-                    <td><%= new Date(b.booking_date).toLocaleDateString('ar-LY') %></td>
-                    <td>
-                        <% if (b.status === 'confirmed') { %>
-                            <span class="badge badge-confirmed">مؤكد</span>
-                        <% } else if (b.status === 'cancelled') { %>
-                            <span class="badge badge-cancelled">ملغي</span>
-                        <% } else if (b.status === 'disputed') { %>
-                            <span class="badge badge-disputed">نزاع</span>
-                        <% } else if (b.status === 'resolved') { %>
-                            <span class="badge badge-resolved">محلول</span>
-                        <% } %>
-                    </td>
-                    <td>
-                        <form action="/admin/bookings/update-status/<%= b.id %>" method="POST" style="display:flex; gap: 4px; align-items:center;">
-                            <select name="status" class="form-control" style="padding: 4px; font-size: 0.85rem; width: auto;">
-                                <option value="confirmed" <%= b.status === 'confirmed' ? 'selected' : '' %>>مؤكد</option>
-                                <option value="cancelled" <%= b.status === 'cancelled' ? 'selected' : '' %>>إلغاء</option>
-                                <option value="disputed" <%= b.status === 'disputed' ? 'selected' : '' %>>نزاع</option>
-                                <option value="resolved" <%= b.status === 'resolved' ? 'selected' : '' %>>محلول</option>
-                            </select>
-                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 3px 8px;">حفظ</button>
-                        </form>
-                    </td>
-                </tr>
-            <% }); %>
-        </tbody>
-    </table>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;">
+        <% providers.forEach(function(p) { %>
+            <div style="background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 4px; padding: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                    <strong style="color: #1f2937; font-size: 0.95rem;"><%= p.company_name %></strong>
+                    <span style="font-size: 0.8rem; background: #e0f2fe; color: #0369a1; padding: 2px 6px; border-radius: 3px;">
+                        <%= p.iata_code %>
+                    </span>
+                </div>
+                <div style="font-size: 0.8rem; color: #4b5563; margin-bottom: 6px;">
+                    المقر: <strong><%= p.city %></strong> | رخصة: <strong><%= p.license_number %></strong>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; color: #6b7280;">
+                    <span>الأسطول: <strong><%= p.aircraft_count || 0 %> طائرة</strong></span>
+                    <span>الرحلات: <strong><%= p.flights_count || 0 %> رحلة</strong></span>
+                    <% if (p.status === 'active') { %>
+                        <span class="badge badge-active" style="padding: 1px 6px;">معتمدة</span>
+                    <% } else { %>
+                        <span class="badge badge-blocked" style="padding: 1px 6px;">معلقة</span>
+                    <% } %>
+                </div>
+            </div>
+        <% }); %>
+    </div>
 </div>
 
 <%- include('../partials/footer') %>

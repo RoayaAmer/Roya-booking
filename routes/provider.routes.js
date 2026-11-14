@@ -9,10 +9,14 @@ const { requireRole } = require('../middlewares/auth.middleware');
 // حماية كافة مسارات المزود للشركات فقط
 router.use(requireRole('provider'));
 
-// لوحة تحكم شركة الطيران
+// لوحة القيادة والمؤشرات السريعة
 router.get('/', ProviderController.showDashboard);
 
-// إدارة أسطول الطائرات
+// صفحة جدول الرحلات المستقلة مع الفلترة المتقدمة
+router.get('/flights', ProviderController.showFlights);
+
+// صفحة أسطول الطائرات المستقلة
+router.get('/aircrafts', ProviderController.showAircrafts);
 router.post('/aircraft/add', ProviderController.addAircraft);
 router.post('/aircraft/delete/:id', ProviderController.deleteAircraft);
 

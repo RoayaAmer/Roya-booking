@@ -3,28 +3,74 @@
 <div class="section-title">
     <div>
         <h2>سجل تذاكر الطيران وإدارة النزاعات</h2>
-        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal;">
-            استعراض وتعديل حالات التذاكر وحل النزاعات واسترجاع التذاكر للمسافرين
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal; margin-top: 2px;">
+            استعراض وتعديل حالات التذاكر والتحقق من الحجوزات وحل النزاعات واسترجاع التذاكر للمسافرين
         </p>
     </div>
-    <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة
-        الإحصائيات</a>
+    <div style="display: flex; gap: 8px;">
+        <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة القيادة</a>
+        <a href="/admin/flights" class="btn btn-primary btn-sm">مراقبة الرحلات</a>
+    </div>
 </div>
 
-<!-- شريط الفرز حسب الحالة -->
-<div style="margin-bottom: 15px; display: flex; gap: 8px; flex-wrap: wrap;">
-    <a href="/admin/bookings"
-        class="btn btn-sm <%= !selectedStatus ? 'btn-primary' : 'btn-secondary' %>">كافة
-        الحالات (<%= allCount %>)</a>
-    <a href="/admin/bookings?status=confirmed"
-        class="btn btn-sm <%= selectedStatus === 'confirmed' ? 'btn-primary' : 'btn-secondary' %>">المؤكدة</a>
-    <a href="/admin/bookings?status=disputed"
-        class="btn btn-sm <%= selectedStatus === 'disputed' ? 'btn-primary' : 'btn-secondary' %>">قيد
-        النزاع</a>
-    <a href="/admin/bookings?status=cancelled"
-        class="btn btn-sm <%= selectedStatus === 'cancelled' ? 'btn-primary' : 'btn-secondary' %>">الملغاة</a>
-    <a href="/admin/bookings?status=resolved"
-        class="btn btn-sm <%= selectedStatus === 'resolved' ? 'btn-primary' : 'btn-secondary' %>">المحلولة</a>
+<!-- صندوق الفلترة والبحث السريع -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 14px 18px; margin-bottom: 18px;">
+    <!-- أزرار تصفية الحالات السريعة -->
+    <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #f3f4f6; padding-bottom: 10px;">
+        <a href="/admin/bookings<%= search ? '?search=' + encodeURIComponent(search) : '' %>"
+            class="btn btn-sm <%= !selectedStatus ? 'btn-primary' : 'btn-secondary' %>">
+            كافة الحالات (<%= allCount %>)
+        </a>
+        <a href="/admin/bookings?status=confirmed<%= search ? '&search=' + encodeURIComponent(search) : '' %>"
+            class="btn btn-sm <%= selectedStatus === 'confirmed' ? 'btn-primary' : 'btn-secondary' %>">
+            المؤكدة
+        </a>
+        <a href="/admin/bookings?status=disputed<%= search ? '&search=' + encodeURIComponent(search) : '' %>"
+            class="btn btn-sm <%= selectedStatus === 'disputed' ? 'btn-primary' : 'btn-secondary' %>">
+            قيد النزاع
+        </a>
+        <a href="/admin/bookings?status=cancelled<%= search ? '&search=' + encodeURIComponent(search) : '' %>"
+            class="btn btn-sm <%= selectedStatus === 'cancelled' ? 'btn-primary' : 'btn-secondary' %>">
+            الملغاة
+        </a>
+        <a href="/admin/bookings?status=resolved<%= search ? '&search=' + encodeURIComponent(search) : '' %>"
+            class="btn btn-sm <%= selectedStatus === 'resolved' ? 'btn-primary' : 'btn-secondary' %>">
+            المحلولة
+        </a>
+    </div>
+
+    <!-- نموذج البحث بالاسم ورقم الحجز والشركة -->
+    <form action="/admin/bookings" method="GET" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+        <% if (selectedStatus) { %>
+            <input type="hidden" name="status" value="<%= selectedStatus %>">
+        <% } %>
+
+        <div style="flex: 2; min-width: 220px;">
+            <label for="search" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">بحث برقم الحجز (PNR) أو اسم المسافر أو هاتفه أو رقم الرحلة:</label>
+            <input type="text" id="search" name="search" class="form-control" value="<%= search || '' %>" placeholder="مثال: PNR-12345، محمد، 091..." style="padding: 6px 10px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1.2; min-width: 160px;">
+            <label for="provider_id" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">شركة الطيران:</label>
+            <select id="provider_id" name="provider_id" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all">كافة شركات الطيران</option>
+                <% providers.forEach(function(p) { %>
+                    <option value="<%= p.id %>" <%= String(selectedProviderId) === String(p.id) ? 'selected' : '' %>>
+                        <%= p.company_name %> (<%= p.iata_code %>)
+                    </option>
+                <% }); %>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 14px;">
+                <i class="fa-solid fa-magnifying-glass"></i> بحث
+            </button>
+            <a href="/admin/bookings" class="btn btn-secondary btn-sm" style="padding: 7px 12px;">
+                إعادة ضبط
+            </a>
+        </div>
+    </form>
 </div>
 
 <div class="table-wrapper">
@@ -36,107 +82,81 @@
                 <th>الهاتف</th>
                 <th>شركة الطيران</th>
                 <th>رقم الرحلة</th>
-                <th>المسار</th>
-                <th>نوع الرحلة والدرجة</th>
+                <th>المسار الجوي</th>
+                <th>النوع والدرجة</th>
                 <th>المقاعد</th>
-                <th>المبلغ</th>
-                <th>التاريخ</th>
+                <th>المبلغ الإجمالي</th>
+                <th>تاريخ الحجز</th>
                 <th>الحالة</th>
-                <th>تغيير الحالة</th>
+                <th>تحديث الحالة</th>
             </tr>
         </thead>
         <tbody>
             <% if (bookings.length === 0) { %>
-            <tr>
-                <td colspan="12"
-                    style="text-align: center; padding: 25px; color: #6b7280;">
-                    لا توجد تذاكر مطابقة لهذا الفلتر.
-                </td>
-            </tr>
+                <tr>
+                    <td colspan="12" style="text-align: center; padding: 25px; color: #6b7280;">
+                        لا توجد تذاكر طيران مطابقة لمعايير البحث والفرز المحددة.
+                    </td>
+                </tr>
             <% } %>
 
             <% bookings.forEach(function(b) { %>
-            <tr>
-                <td><strong style="color: #1e40af; font-family: monospace;"><%=
-                        b.booking_reference %></strong></td>
-                <td><strong><%= b.client_name %></strong></td>
-                <td>
-                    <a href="tel:<%= b.client_phone %>"
-                        style="color: #2563eb; text-decoration: none;">
-                        <%= b.client_phone || '-' %>
-                    </a>
-                </td>
-                <td><%= b.company_name %></td>
-                <td>
-                    <div><strong><%= b.flight_number %></strong></div>
-                    <% if (b.trip_type === 'round_trip' &&
-                    b.return_flight_number) { %>
-                    <div
-                        style="color: #059669; font-size: 0.8rem;"><strong>عودة:</strong>
-                        <%= b.return_flight_number %></div>
-                    <% } %>
-                </td>
-                <td>
-                    <div><strong><%= b.origin_airport %> <i
-                                class="fa-solid fa-arrow-left"
-                                style="color: #6b7280; font-size: 0.85rem;"></i>
-                            <%= b.destination_airport %></strong></div>
-                    <% if (b.trip_type === 'round_trip' &&
-                    b.return_origin_airport) { %>
-                    <div
-                        style="color: #059669; font-size: 0.85rem; margin-top: 2px;">
-                        <strong><%= b.return_origin_airport %> <i
-                                class="fa-solid fa-arrow-left"
-                                style="font-size: 0.8rem;"></i> <%=
-                            b.return_destination_airport %></strong>
-                    </div>
-                    <% } %>
-                </td>
-                <td>
-                    <%= b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط'
-                    %>
-                    (<%= b.ticket_class === 'business' ? 'رجال أعمال' : 'سياحية'
-                    %>)
-                </td>
-                <td><%= b.seats_count %></td>
-                <td><strong style="color: #15803d;"><%= b.total_price %>
-                        د.ل</strong></td>
-                <td><%= new Date(b.booking_date).toLocaleDateString('ar-LY')
-                    %></td>
-                <td>
-                    <% if (b.status === 'confirmed') { %>
-                    <span class="badge badge-confirmed">مؤكد</span>
-                    <% } else if (b.status === 'cancelled') { %>
-                    <span class="badge badge-cancelled">ملغي</span>
-                    <% } else if (b.status === 'disputed') { %>
-                    <span class="badge badge-disputed">قيد النزاع</span>
-                    <% } else if (b.status === 'resolved') { %>
-                    <span class="badge badge-resolved">محلول</span>
-                    <% } %>
-                </td>
-                <td>
-                    <form action="/admin/bookings/update-status/<%= b.id %>"
-                        method="POST"
-                        style="display:flex; gap: 4px; align-items:center;">
-                        <select name="status" class="form-control"
-                            style="padding: 4px; font-size: 0.85rem; width: auto;">
-                            <option value="confirmed" <%=b.status ===
-                                'confirmed' ? 'selected' : '' %>>تأكيد
-                                (Confirmed)</option>
-                            <option value="cancelled" <%=b.status ===
-                                'cancelled' ? 'selected' : '' %>>إلغاء
-                                (Cancelled)</option>
-                            <option value="disputed" <%=b.status === 'disputed'
-                                ? 'selected' : '' %>>نزاع (Disputed)</option>
-                            <option value="resolved" <%=b.status === 'resolved'
-                                ? 'selected' : '' %>>حل النزاع
-                                (Resolved)</option>
-                        </select>
-                        <button type="submit" class="btn btn-secondary btn-sm"
-                            style="padding: 3px 8px;">تطبيق</button>
-                    </form>
-                </td>
-            </tr>
+                <tr>
+                    <td><strong style="color: #1e40af; font-family: monospace;"><%= b.booking_reference %></strong></td>
+                    <td>
+                        <strong><%= b.client_name %></strong>
+                        <div style="color: #6b7280; font-size: 0.75rem;"><%= b.client_email %></div>
+                    </td>
+                    <td>
+                        <a href="tel:<%= b.client_phone %>" style="color: #2563eb; text-decoration: none;">
+                            <%= b.client_phone || '-' %>
+                        </a>
+                    </td>
+                    <td><%= b.company_name %></td>
+                    <td>
+                        <div><strong><%= b.flight_number %></strong></div>
+                        <% if (b.trip_type === 'round_trip' && b.return_flight_number) { %>
+                            <div style="color: #059669; font-size: 0.8rem;"><strong>عودة:</strong> <%= b.return_flight_number %></div>
+                        <% } %>
+                    </td>
+                    <td>
+                        <div><strong><%= b.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= b.destination_airport %></strong></div>
+                        <% if (b.trip_type === 'round_trip' && b.return_origin_airport) { %>
+                            <div style="color: #059669; font-size: 0.85rem; margin-top: 2px;">
+                                <strong><%= b.return_origin_airport %> <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem;"></i> <%= b.return_destination_airport %></strong>
+                            </div>
+                        <% } %>
+                    </td>
+                    <td>
+                        <%= b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط' %>
+                        (<%= b.ticket_class === 'business' ? 'رجال أعمال' : 'سياحية' %>)
+                    </td>
+                    <td><%= b.seats_count %></td>
+                    <td><strong style="color: #15803d;"><%= parseFloat(b.total_price).toFixed(2) %> د.ل</strong></td>
+                    <td><%= new Date(b.booking_date).toLocaleDateString('ar-LY') %></td>
+                    <td>
+                        <% if (b.status === 'confirmed') { %>
+                            <span class="badge badge-confirmed">مؤكد</span>
+                        <% } else if (b.status === 'cancelled') { %>
+                            <span class="badge badge-cancelled">ملغي</span>
+                        <% } else if (b.status === 'disputed') { %>
+                            <span class="badge badge-disputed">قيد النزاع</span>
+                        <% } else if (b.status === 'resolved') { %>
+                            <span class="badge badge-resolved">محلول</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <form action="/admin/bookings/update-status/<%= b.id %>" method="POST" style="display:flex; gap: 4px; align-items:center;">
+                            <select name="status" class="form-control" style="padding: 4px 6px; font-size: 0.8rem; width: auto;">
+                                <option value="confirmed" <%= b.status === 'confirmed' ? 'selected' : '' %>>تأكيد (Confirmed)</option>
+                                <option value="cancelled" <%= b.status === 'cancelled' ? 'selected' : '' %>>إلغاء (Cancelled)</option>
+                                <option value="disputed" <%= b.status === 'disputed' ? 'selected' : '' %>>نزاع (Disputed)</option>
+                                <option value="resolved" <%= b.status === 'resolved' ? 'selected' : '' %>>حل النزاع (Resolved)</option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 3px 8px; font-size: 0.8rem;">تطبيق</button>
+                        </form>
+                    </td>
+                </tr>
             <% }); %>
         </tbody>
     </table>

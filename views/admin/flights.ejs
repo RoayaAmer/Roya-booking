@@ -1,0 +1,135 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>سجل ومراقبة كافة الرحلات الجوية (Flight Operations)</h2>
+        <p style="font-size: 0.9rem; color: #6b7280; font-weight: normal; margin-top: 2px;">
+            المراقبة المركزية لحركة الطيران لكافة شركات الطيران والتحكم بحالات الرحلات
+        </p>
+    </div>
+    <div style="display: flex; gap: 8px;">
+        <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة القيادة</a>
+        <a href="/admin/providers" class="btn btn-primary btn-sm">إدارة شركات الطيران</a>
+    </div>
+</div>
+
+<!-- صندوق الفلترة والبحث المتقدم للرحلات -->
+<div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 14px 18px; margin-bottom: 20px;">
+    <form action="/admin/flights" method="GET" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+        <div style="flex: 1.3; min-width: 150px;">
+            <label for="provider_id" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">شركة الطيران المشغلة:</label>
+            <select id="provider_id" name="provider_id" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all" <%= filters.provider_id === 'all' ? 'selected' : '' %>>كافة شركات الطيران</option>
+                <% providers.forEach(function(p) { %>
+                    <option value="<%= p.id %>" <%= String(filters.provider_id) === String(p.id) ? 'selected' : '' %>>
+                        <%= p.company_name %> (<%= p.iata_code %>)
+                    </option>
+                <% }); %>
+            </select>
+        </div>
+
+        <div style="flex: 1; min-width: 120px;">
+            <label for="flight_number" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">رقم الرحلة:</label>
+            <input type="text" id="flight_number" name="flight_number" class="form-control" value="<%= filters.flight_number || '' %>" placeholder="مثال: 8U-312" style="padding: 6px 10px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1.2; min-width: 140px;">
+            <label for="airport" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">المطار أو المدينة:</label>
+            <input type="text" id="airport" name="airport" class="form-control" value="<%= filters.airport || '' %>" placeholder="مثال: معيتيقة، بنينا..." style="padding: 6px 10px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1; min-width: 110px;">
+            <label for="status" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">حالة الرحلة:</label>
+            <select id="status" name="status" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
+                <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>كافة الحالات</option>
+                <option value="active" <%= filters.status === 'active' ? 'selected' : '' %>>مجدولة (نشطة)</option>
+                <option value="delayed" <%= filters.status === 'delayed' ? 'selected' : '' %>>متأخرة</option>
+                <option value="blocked" <%= filters.status === 'blocked' ? 'selected' : '' %>>موقوفة</option>
+            </select>
+        </div>
+
+        <div style="display: flex; gap: 6px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 14px;">
+                <i class="fa-solid fa-filter"></i> تطبيق الفلترة
+            </button>
+            <a href="/admin/flights" class="btn btn-secondary btn-sm" style="padding: 7px 12px;">
+                إعادة ضبط
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- جدول كافة الرحلات الجوية لمدير النظام -->
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>شركة الطيران</th>
+                <th>رقم الرحلة</th>
+                <th>مسار الطيران</th>
+                <th>الطائرة المخصصة</th>
+                <th>موعد الإقلاع</th>
+                <th>سعر التذكرة</th>
+                <th>المقاعد المحجوزة</th>
+                <th>المبيعات الكلية</th>
+                <th>الحالة</th>
+                <th>الإجراء الرقابي</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (flights.length === 0) { %>
+                <tr>
+                    <td colspan="10" style="text-align: center; padding: 25px; color: #6b7280;">
+                        لا توجد أي رحلات جوية مطابقة لمعايير البحث والفلترة.
+                    </td>
+                </tr>
+            <% } %>
+
+            <% flights.forEach(function(f) { %>
+                <tr>
+                    <td>
+                        <strong><%= f.company_name %></strong>
+                        <div style="font-size: 0.75rem; color: #6b7280;">IATA: <%= f.iata_code %></div>
+                    </td>
+                    <td><strong style="color: #1e40af;"><%= f.flight_number %></strong></td>
+                    <td>
+                        <strong><%= f.origin_airport %> <i class="fa-solid fa-arrow-left" style="color: #6b7280; font-size: 0.85rem;"></i> <%= f.destination_airport %></strong>
+                    </td>
+                    <td>
+                        <%= f.model_name || 'Airbus' %> <small style="color: #6b7280;">(<%= f.registration_code %>)</small>
+                    </td>
+                    <td>
+                        <%= new Date(f.departure_time).toLocaleDateString('ar-LY', { weekday: 'short', month: 'numeric', day: 'numeric', hour: '2-digit', minute:'2-digit' }) %>
+                    </td>
+                    <td><%= parseFloat(f.economy_price).toFixed(2) %> د.ل</td>
+                    <td><strong><%= f.total_booked %> مسافر</strong></td>
+                    <td><%= parseFloat(f.total_sales || 0).toFixed(2) %> د.ل</td>
+                    <td>
+                        <% if (f.status === 'active') { %>
+                            <span class="badge badge-active">نشطة</span>
+                        <% } else if (f.status === 'delayed') { %>
+                            <span class="badge badge-disputed">متأخرة</span>
+                        <% } else { %>
+                            <span class="badge badge-blocked">موقوفة</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <form action="/admin/flights/toggle-status/<%= f.id %>" method="POST" style="display:inline;">
+                            <% if (f.status === 'active') { %>
+                                <button type="submit" class="btn btn-danger btn-sm" style="padding: 2px 8px; font-size: 0.8rem;">
+                                    إيقاف الرحلة
+                                </button>
+                            <% } else { %>
+                                <button type="submit" class="btn btn-primary btn-sm" style="padding: 2px 8px; font-size: 0.8rem;">
+                                    تفعيل الرحلة
+                                </button>
+                            <% } %>
+                        </form>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>

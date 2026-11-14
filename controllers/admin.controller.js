@@ -3,20 +3,26 @@
 
 const BookingModel = require('../models/booking.model');
 const ProviderModel = require('../models/provider.model');
+const FlightModel = require('../models/flight.model');
 
 const AdminController = {
-  // لوحة القيادة والمؤشرات العامة
+  // 1. لوحة القيادة المركزية والمؤشرات السريعة
   async showDashboard(req, res) {
     try {
-      const [stats, bookings] = await Promise.all([
+      const [stats, latestBookings, latestFlights, providers] = await Promise.all([
         BookingModel.getAdminStats(),
-        BookingModel.getRecentBookings(15)
+        BookingModel.getRecentBookings(5), // أحدث 5 تذاكر فقط
+        FlightModel.getAllForAdmin({}, 5),  // أحدث 5 رحلات فقط
+        ProviderModel.getAllWithStats()
       ]);
 
       res.render('admin/dashboard', {
         stats,
-        bookings,
-        title: 'لوحة الملاحة والإدارة'
+        latestBookings,
+        latestFlights,
+        providersCount: providers.length,
+        providers: providers.slice(0, 4), // عينة سريعة من الشركات
+        title: 'لوحة القيادة والملاحة'
       });
     } catch (err) {
       console.error('Admin dashboard error:', err);
@@ -26,20 +32,75 @@ const AdminController = {
     }
   },
 
-  // سجل تذاكر الطيران والنزاعات الشامل
+  // 2. الصفحة المستقلة لسجل كافة الرحلات الجوية مع الفلترة الشاملة
+  async showFlights(req, res) {
+    try {
+      const { provider_id, flight_number, airport, status } = req.query;
+
+      const filters = {
+        provider_id: provider_id || 'all',
+        flight_number: flight_number || '',
+        airport: airport || '',
+        status: status || 'all'
+      };
+
+      const [flights, providers] = await Promise.all([
+        FlightModel.getAllForAdmin(filters),
+        ProviderModel.getActiveProviders()
+      ]);
+
+      res.render('admin/flights', {
+        flights,
+        providers,
+        filters,
+        title: 'سجل الرحلات الجوية والملاحة'
+      });
+    } catch (err) {
+      console.error('Admin flights fetch error:', err);
+      res.status(500).render('error', {
+        message: 'تعذر جلب سجل الرحلات الجوية.'
+      });
+    }
+  },
+
+  // تعليق أو تفعيل رحلة جوية من قبل مدير النظام
+  async toggleFlightStatus(req, res) {
+    try {
+      await FlightModel.toggleStatusByAdmin(req.params.id);
+      req.session.successMsg = 'تم تحديث حالة الرحلة الجوية بنجاح.';
+      const redirectUrl = req.headers.referer || '/admin/flights';
+      res.redirect(redirectUrl);
+    } catch (err) {
+      console.error('Admin toggle flight error:', err);
+      req.session.errorMsg = 'تعذر تحديث حالة الرحلة.';
+      res.redirect('/admin/flights');
+    }
+  },
+
+  // 3. سجل تذاكر الطيران والنزاعات الشامل مع الفلترة والبحث المتقدم
   async showBookings(req, res) {
     try {
-      const { status } = req.query;
+      const { status, search, provider_id } = req.query;
 
-      const [bookings, allCount] = await Promise.all([
-        BookingModel.getAllBookings(status),
-        BookingModel.getTotalCount()
+      const filters = {
+        status: status || '',
+        search: search || '',
+        provider_id: provider_id || 'all'
+      };
+
+      const [bookings, allCount, providers] = await Promise.all([
+        BookingModel.getAllBookings(filters),
+        BookingModel.getTotalCount(),
+        ProviderModel.getActiveProviders()
       ]);
 
       res.render('admin/bookings', {
         bookings,
         allCount,
         selectedStatus: status || '',
+        search: search || '',
+        selectedProviderId: provider_id || '',
+        providers,
         title: 'سجل تذاكر الطيران وإدارة النزاعات'
       });
     } catch (err) {
@@ -69,7 +130,7 @@ const AdminController = {
     }
   },
 
-  // إدارة واعتماد شركات الطيران
+  // 4. إدارة واعتماد شركات الطيران
   async showProviders(req, res) {
     try {
       const providers = await ProviderModel.getAllWithStats();

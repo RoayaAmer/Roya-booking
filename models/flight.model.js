@@ -4,7 +4,7 @@
 const db = require('../db');
 
 const FlightModel = {
-  // البحث في الرحلات الجوية وفق معايير متعددة (المطار، التاريخ، الشركة)
+  // البحث في الرحلات الجوية وفق معايير متعددة (المطار، التاريخ، الشركة) للعملاء
   async searchFlights({ origin, destination, date, provider_id }) {
     let query = `
       SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
@@ -68,10 +68,9 @@ const FlightModel = {
     return result.rows[0] || null;
   },
 
-  // جلب كافة رحلات شركة الطيران مع إحصائيات المقاعد والمبيعات للوحة المزود
-  async getByProviderWithStats(providerId) {
-    const result = await db.query(
-      `
+  // جلب رحلات شركة الطيران مع إحصائيات المقاعد والمبيعات وإمكانية الفلترة والحد
+  async getByProviderWithStats(providerId, filters = {}, limit = null) {
+    let query = `
       SELECT f.*, a.model_name, a.registration_code,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS total_booked,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ticket_class = 'economy' THEN b.seats_count ELSE 0 END), 0) AS economy_booked,
@@ -81,11 +80,93 @@ const FlightModel = {
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
       LEFT JOIN bookings b ON f.id = b.flight_id
       WHERE f.provider_id = $1
+    `;
+    const params = [providerId];
+
+    if (filters.flight_number && filters.flight_number.trim() !== '') {
+      params.push(`%${filters.flight_number.trim()}%`);
+      query += ` AND f.flight_number ILIKE $${params.length}`;
+    }
+
+    if (filters.airport && filters.airport.trim() !== '') {
+      params.push(`%${filters.airport.trim()}%`);
+      query += ` AND (f.origin_airport ILIKE $${params.length} OR f.destination_airport ILIKE $${params.length})`;
+    }
+
+    if (filters.status && filters.status !== 'all' && filters.status.trim() !== '') {
+      params.push(filters.status.trim());
+      query += ` AND f.status = $${params.length}`;
+    }
+
+    if (filters.trip_type && filters.trip_type !== 'all' && filters.trip_type.trim() !== '') {
+      params.push(filters.trip_type.trim());
+      query += ` AND f.trip_type = $${params.length}`;
+    }
+
+    if (filters.aircraft_id && filters.aircraft_id !== 'all' && String(filters.aircraft_id).trim() !== '') {
+      params.push(parseInt(filters.aircraft_id));
+      query += ` AND f.aircraft_id = $${params.length}`;
+    }
+
+    query += `
       GROUP BY f.id, a.model_name, a.registration_code
       ORDER BY f.departure_time DESC
-      `,
-      [providerId]
-    );
+    `;
+
+    if (limit && parseInt(limit) > 0) {
+      params.push(parseInt(limit));
+      query += ` LIMIT $${params.length}`;
+    }
+
+    const result = await db.query(query, params);
+    return result.rows;
+  },
+
+  // جلب كافة الرحلات لمدير النظام مع الفلترة الشاملة
+  async getAllForAdmin(filters = {}, limit = null) {
+    let query = `
+      SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code,
+             COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS total_booked,
+             COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END), 0) AS total_sales
+      FROM flights f
+      JOIN providers p ON f.provider_id = p.id
+      LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+      LEFT JOIN bookings b ON f.id = b.flight_id
+      WHERE 1=1
+    `;
+    const params = [];
+
+    if (filters.provider_id && filters.provider_id !== 'all' && String(filters.provider_id).trim() !== '') {
+      params.push(parseInt(filters.provider_id));
+      query += ` AND f.provider_id = $${params.length}`;
+    }
+
+    if (filters.flight_number && filters.flight_number.trim() !== '') {
+      params.push(`%${filters.flight_number.trim()}%`);
+      query += ` AND f.flight_number ILIKE $${params.length}`;
+    }
+
+    if (filters.airport && filters.airport.trim() !== '') {
+      params.push(`%${filters.airport.trim()}%`);
+      query += ` AND (f.origin_airport ILIKE $${params.length} OR f.destination_airport ILIKE $${params.length})`;
+    }
+
+    if (filters.status && filters.status !== 'all' && filters.status.trim() !== '') {
+      params.push(filters.status.trim());
+      query += ` AND f.status = $${params.length}`;
+    }
+
+    query += `
+      GROUP BY f.id, p.company_name, p.iata_code, a.model_name, a.registration_code
+      ORDER BY f.departure_time DESC
+    `;
+
+    if (limit && parseInt(limit) > 0) {
+      params.push(parseInt(limit));
+      query += ` LIMIT $${params.length}`;
+    }
+
+    const result = await db.query(query, params);
     return result.rows;
   },
 
@@ -153,7 +234,7 @@ const FlightModel = {
     }
   },
 
-  // تعليق أو تفعيل الرحلة
+  // تعليق أو تفعيل الرحلة بواسطة المزود
   async toggleStatus(flightId, providerId) {
     const result = await db.query(
       `
@@ -163,6 +244,20 @@ const FlightModel = {
       RETURNING status
       `,
       [flightId, providerId]
+    );
+    return result.rows[0];
+  },
+
+  // تعليق أو تفعيل الرحلة بواسطة مدير النظام
+  async toggleStatusByAdmin(flightId) {
+    const result = await db.query(
+      `
+      UPDATE flights 
+      SET status = CASE WHEN status = 'active' THEN 'blocked' ELSE 'active' END
+      WHERE id = $1
+      RETURNING status
+      `,
+      [flightId]
     );
     return result.rows[0];
   }

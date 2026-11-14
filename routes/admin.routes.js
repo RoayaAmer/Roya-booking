@@ -12,6 +12,10 @@ router.use(requireRole('admin'));
 // لوحة القيادة والمؤشرات العامة
 router.get('/', AdminController.showDashboard);
 
+// سجل ومراقبة كافة الرحلات الجوية
+router.get('/flights', AdminController.showFlights);
+router.post('/flights/toggle-status/:id', AdminController.toggleFlightStatus);
+
 // سجل تذاكر الطيران وإدارة النزاعات
 router.get('/bookings', AdminController.showBookings);
 router.post('/bookings/update-status/:id', AdminController.updateBookingStatus);
