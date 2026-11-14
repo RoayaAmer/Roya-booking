@@ -1,0 +1,341 @@
+// controllers/client.controller.js
+// التحكم في تصفح وبحث وحجز وإلغاء رحلات الطيران للعملاء
+
+const ProviderModel = require('../models/provider.model');
+const FlightModel = require('../models/flight.model');
+const BookingModel = require('../models/booking.model');
+const PassengerModel = require('../models/passenger.model');
+
+const ClientController = {
+  // الصفحة الرئيسية: تصفح وبحث رحلات الطيران (ذهاب فقط أو ذهاب وعودة)
+  async showHomePage(req, res) {
+    if (req.session.user) {
+      if (req.session.user.role === 'provider') return res.redirect('/provider');
+      if (req.session.user.role === 'admin') return res.redirect('/admin');
+    }
+
+    try {
+      const {
+        origin,
+        destination,
+        trip_type,
+        departure_date,
+        return_date,
+        provider_id
+      } = req.query;
+
+      const isRoundTrip = trip_type === 'round_trip';
+      const providers = await ProviderModel.getActiveProviders();
+
+      if (isRoundTrip) {
+        // رحلات الذهاب المستقلة (من أ إلى ب) ورحلات العودة المستقلة (من ب إلى أ)
+        const [outboundFlights, returnFlights] = await Promise.all([
+          FlightModel.searchFlights({
+            origin,
+            destination,
+            date: departure_date,
+            provider_id
+          }),
+          FlightModel.searchFlights({
+            origin: destination,
+            destination: origin,
+            date: return_date,
+            provider_id
+          })
+        ]);
+
+        return res.render('client/index', {
+          isRoundTrip: true,
+          outboundFlights,
+          returnFlights,
+          flights: outboundFlights,
+          providers,
+          search: {
+            origin,
+            destination,
+            trip_type: 'round_trip',
+            departure_date,
+            return_date,
+            provider_id
+          },
+          title: 'رحلات الذهاب والعودة المتاحة'
+        });
+      } else {
+        // رحلات ذهاب فقط
+        const flights = await FlightModel.searchFlights({
+          origin,
+          destination,
+          date: departure_date,
+          provider_id
+        });
+
+        return res.render('client/index', {
+          isRoundTrip: false,
+          flights,
+          outboundFlights: flights,
+          returnFlights: [],
+          providers,
+          search: {
+            origin,
+            destination,
+            trip_type: trip_type || 'one_way',
+            departure_date,
+            return_date,
+            provider_id
+          },
+          title: 'رحلات الطيران المتاحة'
+        });
+      }
+    } catch (err) {
+      console.error('Homepage flights error:', err);
+      res.status(500).render('error', {
+        message: 'تعذر الاتصال بقاعدة البيانات أو تحميل رحلات الطيران حالياً.'
+      });
+    }
+  },
+
+  // صفحة حجز تذكرة الطيران
+  async showBookingPage(req, res) {
+    try {
+      const outboundId = req.params.id;
+      const returnId = req.query.return_flight_id;
+
+      const flight = await FlightModel.findById(outboundId);
+      if (!flight) {
+        return res.status(404).render('error', {
+          message: 'رحلة الطيران المطلوبة غير موجودة أو تم تعليقها مؤقتاً.'
+        });
+      }
+
+      if (flight.economy_available_seats <= 0 && flight.business_available_seats <= 0) {
+        return res.render('error', {
+          message: 'عذراً، اكتملت جميع مقاعد رحلة الذهاب بالكامل لكافة الدرجات.'
+        });
+      }
+
+      let returnFlight = null;
+      if (returnId) {
+        returnFlight = await FlightModel.findById(returnId);
+      }
+
+      res.render('client/book', {
+        flight,
+        returnFlight,
+        title: returnFlight
+          ? `حجز رحلة ذهاب وعودة (${flight.flight_number} / ${returnFlight.flight_number})`
+          : `حجز تذكرة الرحلة ${flight.flight_number}`
+      });
+    } catch (err) {
+      console.error('Flight fetch error:', err);
+      res.status(500).render('error', {
+        message: 'حدث خطأ أثناء جلب بيانات الرحلة الجوية.'
+      });
+    }
+  },
+
+  // تأكيد الحجز وإصدار التذاكر
+  async processBooking(req, res) {
+    const flightId = req.params.id;
+    const returnFlightId = req.body.return_flight_id ? parseInt(req.body.return_flight_id) : null;
+    const seatsRequested = parseInt(req.body.seats_count) || 1;
+    const ticketClass = req.body.ticket_class === 'business' ? 'business' : 'economy';
+    const passengerName = req.body.passenger_name || req.session.user.name;
+    const passportNumber = (req.body.passport_number || req.session.user.passport_number || '').trim().toUpperCase();
+    const passengerPhone = req.body.passenger_phone || req.session.user.phone || '';
+    const clientId = req.session.user.id;
+
+    if (seatsRequested < 1 || seatsRequested > 6) {
+      return res.render('error', {
+        message: 'عدد التذاكر المطلوب غير صالح (من 1 إلى 6 مقاعد كحد أقصى).'
+      });
+    }
+
+    if (!passportNumber) {
+      return res.render('error', {
+        message: 'رقم جواز السفر مطلوب لإصدار تذكرة الطيران.'
+      });
+    }
+
+    try {
+      const flight = await FlightModel.findById(flightId);
+      if (!flight) {
+        return res.render('error', {
+          message: 'رحلة الذهاب غير متاحة للحجز حالياً.'
+        });
+      }
+
+      let returnFlight = null;
+      if (returnFlightId) {
+        returnFlight = await FlightModel.findById(returnFlightId);
+        if (!returnFlight) {
+          return res.render('error', {
+            message: 'رحلة العودة غير متاحة للحجز حالياً.'
+          });
+        }
+      }
+
+      // فحص توافر مقاعد الذهاب
+      const outboundAvail = ticketClass === 'business'
+        ? flight.business_available_seats
+        : flight.economy_available_seats;
+
+      if (outboundAvail < seatsRequested) {
+        return res.render('error', {
+          message: `عذراً، المقاعد المتبقية في رحلة الذهاب (${flight.flight_number}) هي (${outboundAvail}) فقط.`
+        });
+      }
+
+      // فحص توافر مقاعد العودة إن وجدت
+      if (returnFlight) {
+        const returnAvail = ticketClass === 'business'
+          ? returnFlight.business_available_seats
+          : returnFlight.economy_available_seats;
+
+        if (returnAvail < seatsRequested) {
+          return res.render('error', {
+            message: `عذراً، المقاعد المتبقية في رحلة العودة (${returnFlight.flight_number}) هي (${returnAvail}) فقط.`
+          });
+        }
+      }
+
+      // حساب الأسعار
+      const outboundUnitPrice = ticketClass === 'business'
+        ? parseFloat(flight.business_price)
+        : parseFloat(flight.economy_price);
+
+      const returnUnitPrice = returnFlight
+        ? (ticketClass === 'business' ? parseFloat(returnFlight.business_price) : parseFloat(returnFlight.economy_price))
+        : 0;
+
+      const unitPrice = outboundUnitPrice + returnUnitPrice;
+      const totalPrice = (unitPrice * seatsRequested).toFixed(2);
+      const pnrReference = `PNR-${Math.floor(10000 + Math.random() * 90000)}`;
+      const tripType = returnFlight ? 'round_trip' : 'one_way';
+
+      // خصم المقاعد من رحلة الذهاب ورحلة العودة
+      await FlightModel.deductSeats(flightId, seatsRequested, ticketClass);
+      if (returnFlight) {
+        await FlightModel.deductSeats(returnFlight.id, seatsRequested, ticketClass);
+      }
+
+      // إنشاء سجل الحجز
+      const newBooking = await BookingModel.create({
+        booking_reference: pnrReference,
+        flight_id: flightId,
+        return_flight_id: returnFlightId,
+        client_id: clientId,
+        trip_type: tripType,
+        ticket_class: ticketClass,
+        seats_count: seatsRequested,
+        unit_price: unitPrice,
+        total_price: totalPrice
+      });
+
+      const bookingId = newBooking.id;
+
+      // إصدار تذاكر الركاب مع ترقيم المقاعد
+      const seatPrefix = ticketClass === 'business' ? 'B' : 'E';
+      for (let i = 0; i < seatsRequested; i++) {
+        const seatNumOut = `${seatPrefix}${Math.floor(1 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
+        const pName = i === 0 ? passengerName : `${passengerName} (مرافق ${i + 1})`;
+        const pPassport = i === 0 ? passportNumber : `LBA${Math.floor(1000000 + Math.random() * 9000000)}`;
+
+        // مقعد الذهاب
+        await PassengerModel.create({
+          booking_id: bookingId,
+          flight_id: flightId,
+          seat_number: seatNumOut,
+          ticket_class: ticketClass,
+          full_name: pName,
+          passport_number: pPassport,
+          phone: passengerPhone
+        });
+
+        // مقعد العودة
+        if (returnFlight) {
+          const seatNumRet = `${seatPrefix}${Math.floor(21 + Math.random() * 20)}${String.fromCharCode(65 + (i % 6))}`;
+          await PassengerModel.create({
+            booking_id: bookingId,
+            flight_id: returnFlight.id,
+            seat_number: seatNumRet,
+            ticket_class: ticketClass,
+            full_name: pName,
+            passport_number: pPassport,
+            phone: passengerPhone
+          });
+        }
+      }
+
+      res.render('client/success', {
+        bookingReference: pnrReference,
+        flight,
+        returnFlight,
+        tripType,
+        ticketClass,
+        seats: seatsRequested,
+        passengerName,
+        passportNumber,
+        totalPrice,
+        title: 'تم إصدار التذكرة وتأكيد الحجز'
+      });
+    } catch (err) {
+      console.error('Flight booking submission error:', err);
+      res.status(500).render('error', {
+        message: 'حدث خطأ أثناء معالجة حجز تذكرة الطيران.'
+      });
+    }
+  },
+
+  // صفحة "تذاكري وحجوزاتي"
+  async showMyBookings(req, res) {
+    try {
+      const bookings = await BookingModel.findByClient(req.session.user.id);
+      res.render('client/my-bookings', {
+        bookings,
+        title: 'تذاكري وحجوزاتي الجوية'
+      });
+    } catch (err) {
+      console.error('Fetch bookings error:', err);
+      res.status(500).render('error', {
+        message: 'خطأ أثناء استرجاع قائمة تذاكر الطيران الخاصة بك.'
+      });
+    }
+  },
+
+  // إلغاء تذكرة الطيران واسترجاع المقاعد
+  async cancelBooking(req, res) {
+    try {
+      const booking = await BookingModel.findByIdAndClient(req.params.id, req.session.user.id);
+
+      if (!booking) {
+        req.session.errorMsg = 'التذكرة غير موجودة أو لا تملك الصلاحية لإلغائها.';
+        return res.redirect('/my-bookings');
+      }
+
+      if (booking.status === 'cancelled') {
+        req.session.errorMsg = 'هذه التذكرة ملغاة بالفعل مسبقاً.';
+        return res.redirect('/my-bookings');
+      }
+
+      // استرجاع المقاعد لرحلة الذهاب
+      await FlightModel.restoreSeats(booking.flight_id, booking.seats_count, booking.ticket_class);
+
+      // استرجاع المقاعد لرحلة العودة إن وجدت
+      if (booking.return_flight_id) {
+        await FlightModel.restoreSeats(booking.return_flight_id, booking.seats_count, booking.ticket_class);
+      }
+
+      // تحديث حالة الحجز إلى ملغى
+      await BookingModel.cancel(booking.id);
+
+      req.session.successMsg = 'تم إلغاء تذكرة الطيران بنجاح واسترجاع كافة المقاعد للرحلة.';
+      res.redirect('/my-bookings');
+    } catch (err) {
+      console.error('Cancel booking error:', err);
+      req.session.errorMsg = 'تعذر إلغاء التذكرة حالياً.';
+      res.redirect('/my-bookings');
+    }
+  }
+};
+
+module.exports = ClientController;

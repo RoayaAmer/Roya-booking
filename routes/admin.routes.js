@@ -1,0 +1,23 @@
+// routes/admin.routes.js
+// مسارات لوحة قيادة مدير النظام والرقابة على شركات الطيران وتذاكر المسافرين
+
+const express = require('express');
+const router = express.Router();
+const AdminController = require('../controllers/admin.controller');
+const { requireRole } = require('../middlewares/auth.middleware');
+
+// حماية كافة مسارات الإدارة لمدير النظام فقط
+router.use(requireRole('admin'));
+
+// لوحة القيادة والمؤشرات العامة
+router.get('/', AdminController.showDashboard);
+
+// سجل تذاكر الطيران وإدارة النزاعات
+router.get('/bookings', AdminController.showBookings);
+router.post('/bookings/update-status/:id', AdminController.updateBookingStatus);
+
+// إدارة واعتماد شركات الطيران
+router.get('/providers', AdminController.showProviders);
+router.post('/providers/toggle-status/:id', AdminController.toggleProviderStatus);
+
+module.exports = router;
