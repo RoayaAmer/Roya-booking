@@ -1,13 +1,59 @@
-/* منصة رؤيا لحجز تذاكر الطيران - Roya Flight Booking */
-/* Simple Beginner-Friendly RTL CSS (تصميم واسع، مرتب، وبسيط بدون تدرجات أو تعقيد) */
+/* ===================================================
+   تحميل خط Cairo محلياً بالكامل بدون اتصال خارجي
+   Local Cairo Font (Offline)
+   =================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap');
+@font-face {
+    font-family: 'Cairo';
+    src: url('../assets/Cairo/Cairo-VariableFont_slnt,wght.ttf') format('truetype-variations'),
+         url('/assets/Cairo/Cairo-VariableFont_slnt,wght.ttf') format('truetype-variations');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Cairo';
+    src: url('../assets/Cairo/static/Cairo-Regular.ttf') format('truetype'),
+         url('/assets/Cairo/static/Cairo-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Cairo';
+    src: url('../assets/Cairo/static/Cairo-Medium.ttf') format('truetype'),
+         url('/assets/Cairo/static/Cairo-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Cairo';
+    src: url('../assets/Cairo/static/Cairo-SemiBold.ttf') format('truetype'),
+         url('/assets/Cairo/static/Cairo-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Cairo';
+    src: url('../assets/Cairo/static/Cairo-Bold.ttf') format('truetype'),
+         url('/assets/Cairo/static/Cairo-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 
 * {
     box-sizing: border-box;
     margin: 0;
     padding: 0;
-    font-family: 'Cairo', Arial, Tahoma, sans-serif;
+    font-family: 'Cairo', sans-serif;
 }
 
 body {
@@ -21,7 +67,6 @@ body {
     font-size: 15px;
 }
 
-/* حاوية المحتوى الرئيسية - عرض واسع ومرتب */
 .container {
     width: 94%;
     max-width: 1280px;
@@ -29,7 +74,7 @@ body {
 }
 
 /* =========================================
-   1. الترويسة وشريط التنقل (Header)
+(Header)
    ========================================= */
 .main-header {
     background-color: #1e293b;
@@ -58,10 +103,22 @@ body {
     text-decoration: none;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
 }
 
-.brand-logo span {
+.brand-logo-img {
+    height: 40px;
+    width: auto;
+    object-fit: contain;
+    display: block;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
+}
+
+.brand-logo > span {
+    color: white;
+}
+
+.brand-logo > span > span {
     color: #60a5fa;
 }
 
@@ -125,7 +182,7 @@ body {
 }
 
 /* =========================================
-   2. الأزرار (Buttons)
+(Buttons)
    ========================================= */
 .btn {
     display: inline-block;
@@ -184,7 +241,7 @@ body {
 }
 
 /* =========================================
-   3. واجهة البحث والبنر (Hero & Search Flexbox)
+(Hero & Search Flexbox)
    ========================================= */
 .hero {
     background-color: #1e40af;
@@ -193,6 +250,23 @@ body {
     text-align: center;
     border-radius: 5px;
     margin: 15px 0 12px 0;
+}
+
+.hero-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+}
+
+.hero-logo-img {
+    height: 56px;
+    width: 56px;
+    object-fit: contain;
+    background: white;
+    padding: 6px;
+    border-radius: 50%;
 }
 
 .hero h1 {
@@ -205,7 +279,20 @@ body {
     opacity: 0.95;
 }
 
-/* حاوية البحث المبنية بنظام Flexbox وموفرة للمساحة */
+.auth-brand-badge {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.auth-brand-logo {
+    height: 52px;
+    width: auto;
+    object-fit: contain;
+}
+
 .search-card {
     background: white;
     border: 1px solid #cbd5e1;
@@ -260,7 +347,6 @@ body {
     gap: 6px;
 }
 
-/* اختيار مساري الذهاب والعودة المستقلين */
 .roundtrip-container {
     display: flex;
     flex-direction: column;
@@ -353,7 +439,7 @@ body {
 }
 
 /* =========================================
-   4. بطاقات الرحلات البسيطة والمختصرة (Flight Cards)
+(Flight Cards)
    ========================================= */
 .section-title {
     margin: 20px 0 15px 0;
@@ -454,7 +540,7 @@ body {
 }
 
 /* =========================================
-   5. النافذة المنبثقة لتفاصيل الرحلة (Flight Details Modal)
+(Flight Details Modal)
    ========================================= */
 .modal-overlay {
     display: none;
@@ -531,7 +617,7 @@ body {
 }
 
 /* =========================================
-   6. النماذج والجداول (Forms & Tables)
+(Forms & Tables)
    ========================================= */
 .auth-wrapper {
     max-width: 520px;

@@ -1,9 +1,12 @@
 <%- include('../partials/header') %>
 
 <section class="hero">
-    <div class="container">
-        <h1>سافر إلى وجهتك القادمة مع رؤيا للطيران</h1>
-        <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع اختيار الدرجة السياحية أو رجال الأعمال</p>
+    <div class="container hero-content">
+        <img src="/assets/logo.png" alt="شعار رؤيا للطيران" class="hero-logo-img">
+        <div>
+            <h1>سافر إلى وجهتك القادمة مع رؤيا للطيران</h1>
+            <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع اختيار الدرجة السياحية أو رجال الأعمال</p>
+        </div>
     </div>
 </section>
 
@@ -318,7 +321,10 @@
 <div id="flightModal" class="modal-overlay" onclick="closeFlightDetails(event)">
     <div class="modal-box" onclick="event.stopPropagation()">
         <div class="modal-header">
-            <h3 id="modalFlightNumber">تفاصيل الرحلة الجوية</h3>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <img src="/assets/logo.png" alt="رؤيا للطيران" style="height: 28px; width: auto; object-fit: contain;">
+                <h3 id="modalFlightNumber" style="margin: 0;">تفاصيل الرحلة الجوية</h3>
+            </div>
             <button type="button" class="modal-close-btn" onclick="closeFlightDetailsDirect()">&times;</button>
         </div>
 

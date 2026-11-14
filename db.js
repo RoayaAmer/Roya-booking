@@ -10,7 +10,7 @@ const pool = new Pool({
 async function initDb() {
     try {
         const client = await pool.connect();
-        console.log('✅ تم الاتصال بقاعدة بيانات رحلات الطيران PostgreSQL بنجاح.');
+        console.log('Connected to the database');
 
         // إنشاء الجداول إذا لم تكن موجودة
         await client.query(`
@@ -110,7 +110,7 @@ async function initDb() {
         // التحقق من وجود بيانات
         const countRes = await client.query('SELECT COUNT(*) FROM providers');
         if (parseInt(countRes.rows[0].count) === 0) {
-            console.log('🌱 جاري إضافة شركات الطيران، أسطول الطائرات، والرحلات الجوية الأولية...');
+            console.log(' جاري إضافة شركات الطيران، أسطول الطائرات، والرحلات الجوية الأولية...');
             const defaultPassword = await bcrypt.hash('password123', 10);
 
             // 1. إضافة شركات الطيران (Airlines)
@@ -236,7 +236,7 @@ async function initDb() {
 
         client.release();
     } catch (err) {
-        console.error('❌ خطأ أثناء تهيئة قاعدة بيانات الطيران:', err.message);
+        console.error(' خطأ أثناء تهيئة قاعدة البيانات :', err.message);
     }
 }
 

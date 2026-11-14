@@ -1,8 +1,5 @@
-// منصة رؤيا لحجز تذاكر السفر - Roya Booking
-// سكريبتات تفاعلية مساعدة
 
 document.addEventListener('DOMContentLoaded', () => {
-    // تأكيد إلغاء الحجز
     const cancelForms = document.querySelectorAll('.cancel-booking-form');
     cancelForms.forEach(form => {
         form.addEventListener('submit', (e) => {
@@ -12,7 +9,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // تأكيد تغيير حالة الرحلة
     const toggleForms = document.querySelectorAll('.toggle-trip-form');
     toggleForms.forEach(form => {
         form.addEventListener('submit', (e) => {
@@ -22,7 +18,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // حساب إجمالي السعر تلقائياً عند تغيير عدد المقاعد في صفحة الحجز
     const seatsInput = document.getElementById('seats_count');
     const unitPriceEl = document.getElementById('unit_price');
     const totalPriceEl = document.getElementById('total_price_calc');

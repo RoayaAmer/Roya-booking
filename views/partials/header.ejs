@@ -4,10 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><%= typeof title !== 'undefined' ? title + ' | ' : '' %>منصة رؤيا لحجز تذاكر الطيران</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- أيقونة الموقع (Favicon) -->
+    <link rel="icon" type="image/png" href="/assets/favicon.png">
+    <link rel="shortcut icon" href="/favicon.ico">
+
+    <!-- خط Cairo وأيقونات Font Awesome محلياً بدون الحاجة للإنترنت -->
+    <link rel="stylesheet" href="/assets/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/css/style-rtl.css">
 </head>
 <body>
@@ -21,7 +23,8 @@
                     else if (currentUser && currentUser.role === 'admin') brandHome = '/admin';
                 %>
                 <a href="<%= brandHome %>" class="brand-logo">
-                    <i class="fa-solid fa-plane-departure"></i> رؤيا <span>للطيران</span>
+                    <img src="/assets/logo.png" alt="شعار رؤيا للطيران" class="brand-logo-img">
+                    <span>رؤيا <span>للطيران</span></span>
                 </a>
             </div>
 

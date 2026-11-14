@@ -15,9 +15,15 @@
 
         <!-- بطاقة صعود الطائرة / التذكرة الإلكترونية -->
         <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 16px; text-align: right; margin-bottom: 20px; font-size: 0.9rem;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
-                <span style="color: #64748b;">رقم الحجز المرجعي الموحد (PNR):</span>
-                <strong style="color: #1e40af; font-size: 1.15rem; letter-spacing: 1px;"><%= bookingReference %></strong>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <img src="/assets/logo.png" alt="رؤيا للطيران" style="height: 34px; width: auto; object-fit: contain;">
+                    <strong style="color: #1e3a8a; font-size: 1.05rem;">منصة رؤيا للطيران</strong>
+                </div>
+                <div>
+                    <span style="color: #64748b; font-size: 0.85rem;">رقم الحجز المرجعي الموحد (PNR):</span>
+                    <strong style="color: #1e40af; font-size: 1.15rem; letter-spacing: 1px; font-family: monospace;"><%= bookingReference %></strong>
+                </div>
             </div>
 
             <!-- تفاصيل رحلة الذهاب -->

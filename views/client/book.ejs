@@ -8,9 +8,12 @@
     </div>
 
     <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 25px;">
-        <h2 style="font-size: 1.4rem; color: #1f2937; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
-            <%= returnFlight ? 'تأكيد حجز تذكرة الطيران (ذهاب وعودة)' : 'تأكيد حجز تذكرة الطيران (ذهاب فقط)' %>
-        </h2>
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 15px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px;">
+            <img src="/assets/logo.png" alt="رؤيا للطيران" style="height: 38px; width: auto; object-fit: contain;">
+            <h2 style="font-size: 1.4rem; color: #1f2937; margin: 0;">
+                <%= returnFlight ? 'تأكيد حجز تذكرة الطيران (ذهاب وعودة)' : 'تأكيد حجز تذكرة الطيران (ذهاب فقط)' %>
+            </h2>
+        </div>
 
         <!-- بطاقة تفاصيل رحلة الذهاب -->
         <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 14px; margin-bottom: 12px;">
