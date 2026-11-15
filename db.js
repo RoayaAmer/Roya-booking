@@ -1,3 +1,6 @@
+// db.js
+// إعداد الاتصال بقاعدة بيانات PostgreSQL وتهيئة الجداول والمخطط
+
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 require('dotenv').config();
@@ -6,13 +9,20 @@ const pool = new Pool({
     connectionString: process.env.DATABASE_URL || 'postgres://postgres:Rudwan2003@127.0.0.1:5432/travel_booking_db',
 });
 
-// تهيئة قاعدة بيانات الطيران والبيانات الأولية
-async function initDb() {
-    try {
-        const client = await pool.connect();
-        console.log('Connected to the database');
+pool.on('connect', () => {
+    console.log('Connected to the database');
+});
 
-        // إنشاء الجداول إذا لم تكن موجودة
+pool.on('error', (err) => {
+    console.error('Unexpected database error on idle client', err);
+    process.exit(-1);
+});
+
+async function initDb() {
+    const client = await pool.connect();
+    try {
+        console.log(' جاري التحقق من بنية وتحديث جداول قاعدة البيانات...');
+
         await client.query(`
             CREATE TABLE IF NOT EXISTS providers (
                 id SERIAL PRIMARY KEY,
@@ -63,6 +73,10 @@ async function initDb() {
                 return_arrival_time TIMESTAMP,
                 economy_price DECIMAL(10, 2) NOT NULL,
                 business_price DECIMAL(10, 2) NOT NULL,
+                base_fare DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+                taxes DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+                baggage_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+                service_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
                 economy_available_seats INT NOT NULL,
                 business_available_seats INT NOT NULL,
                 baggage_allowance VARCHAR(50) DEFAULT '20 كجم + 7 كجم حقيبة يد',
@@ -74,6 +88,7 @@ async function initDb() {
                 id SERIAL PRIMARY KEY,
                 booking_reference VARCHAR(50) UNIQUE NOT NULL,
                 flight_id INT NOT NULL REFERENCES flights(id) ON DELETE CASCADE,
+                return_flight_id INT REFERENCES flights(id) ON DELETE SET NULL,
                 client_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 trip_type VARCHAR(20) NOT NULL DEFAULT 'one_way' CHECK (trip_type IN ('one_way', 'round_trip')),
                 ticket_class VARCHAR(20) NOT NULL CHECK (ticket_class IN ('economy', 'business')),
@@ -107,6 +122,22 @@ async function initDb() {
             );
         `);
 
+        // ترقية المخطط تلقائياً لأعمدة الشفافية السعرية (Anti-Drip Pricing Engine)
+        await client.query(`
+            ALTER TABLE flights ADD COLUMN IF NOT EXISTS base_fare DECIMAL(10, 2) NOT NULL DEFAULT 0.00;
+            ALTER TABLE flights ADD COLUMN IF NOT EXISTS taxes DECIMAL(10, 2) NOT NULL DEFAULT 0.00;
+            ALTER TABLE flights ADD COLUMN IF NOT EXISTS baggage_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00;
+            ALTER TABLE flights ADD COLUMN IF NOT EXISTS service_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00;
+
+            UPDATE flights 
+            SET 
+              base_fare = ROUND(economy_price * 0.70, 2),
+              taxes = ROUND(economy_price * 0.15, 2),
+              baggage_fee = ROUND(economy_price * 0.10, 2),
+              service_fee = ROUND(economy_price * 0.05, 2)
+            WHERE base_fare = 0 OR base_fare IS NULL;
+        `);
+
         // التحقق من وجود بيانات
         const countRes = await client.query('SELECT COUNT(*) FROM providers');
         if (parseInt(countRes.rows[0].count) === 0) {
@@ -124,6 +155,7 @@ async function initDb() {
             `);
             const afriqiyahId = provRes.rows[0].id;
             const libyanId = provRes.rows[1].id;
+            const berniqId = provRes.rows[2].id;
 
             // 2. إضافة أسطول الطائرات (Aircrafts)
             const a1 = await client.query(`
@@ -135,6 +167,11 @@ async function initDb() {
                 INSERT INTO aircrafts (provider_id, registration_code, model_name, economy_seats, business_seats)
                 VALUES ($1, '5A-ONR', 'Airbus A330-200 (عريضة البدن)', 220, 30) RETURNING id
             `, [afriqiyahId]);
+
+            const a3 = await client.query(`
+                INSERT INTO aircrafts (provider_id, registration_code, model_name, economy_seats, business_seats)
+                VALUES ($1, '5A-LAA', 'Airbus A320-200', 120, 16) RETURNING id
+            `, [libyanId]);
 
             // 3. إضافة المستخدمين
             const clientUser = await client.query(`
@@ -153,19 +190,20 @@ async function initDb() {
                 VALUES ('أحمد الفرجاني (المشرف العام للملاحة)', 'admin@roya.com', $1, '0919988776', 'admin')
             `, [defaultPassword]);
 
-            // 4. إضافة رحلات جوية مجدولة فردية ومنفصلة (مسارات ذهاب ومسارات عودة مستقلة)
+            // 4. إضافة رحلات جوية مجدولة مع تفاصيل التسعير الشفاف (Anti-Drip Pricing Data)
+            // رحلات متنوعة لتغذية مصفوفة الأسعار المرنة (Price Matrix) عبر نافذة 7 أيام
             const fTrip = await client.query(`
                 INSERT INTO flights (
                     provider_id, aircraft_id, flight_number, trip_type,
                     origin_airport, destination_airport, departure_time, arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
+                    economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
+                    economy_available_seats, business_available_seats, baggage_allowance, status
                 ) VALUES (
                     $1, $2, '8U-708', 'one_way',
                     'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار دبي الدولي (DXB)',
                     NOW() + INTERVAL '2 days 6 hours', NOW() + INTERVAL '2 days 12 hours',
-                    680.00, 1300.00, 120, 16,
-                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                    680.00, 1300.00, 476.00, 102.00, 68.00, 34.00,
+                    120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
                 ) RETURNING id
             `, [afriqiyahId, a1.rows[0].id]);
 
@@ -173,75 +211,53 @@ async function initDb() {
                 INSERT INTO flights (
                     provider_id, aircraft_id, flight_number, trip_type,
                     origin_airport, destination_airport, departure_time, arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
+                    economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
+                    economy_available_seats, business_available_seats, baggage_allowance, status
                 ) VALUES (
                     $1, $2, '8U-709', 'one_way',
                     'مطار دبي الدولي (DXB)', 'مطار معيتيقة الدولي - طرابلس (MJI)',
                     NOW() + INTERVAL '7 days 8 hours', NOW() + INTERVAL '7 days 14 hours',
-                    680.00, 1300.00, 120, 16,
-                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                    680.00, 1300.00, 476.00, 102.00, 68.00, 34.00,
+                    120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
                 ) RETURNING id
             `, [afriqiyahId, a1.rows[0].id]);
 
-            const fCairoOut = await client.query(`
-                INSERT INTO flights (
-                    provider_id, aircraft_id, flight_number, trip_type,
-                    origin_airport, destination_airport, departure_time, arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
-                ) VALUES (
-                    $1, $2, '8U-204', 'one_way',
-                    'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)',
-                    NOW() + INTERVAL '1 day 4 hours', NOW() + INTERVAL '1 day 7 hours',
-                    450.00, 850.00, 118, 14,
-                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
-                ) RETURNING id
-            `, [afriqiyahId, a1.rows[0].id]);
-
+            // رحلات القاهرة بتواريخ متقاربة لإثبات نافذة المقارنة المرنة لـ 7 أيام
             await client.query(`
                 INSERT INTO flights (
                     provider_id, aircraft_id, flight_number, trip_type,
                     origin_airport, destination_airport, departure_time, arrival_time,
-                    economy_price, business_price, economy_available_seats, business_available_seats,
-                    baggage_allowance, status
-                ) VALUES (
-                    $1, $2, '8U-205', 'one_way',
-                    'مطار القاهرة الدولي (CAI)', 'مطار معيتيقة الدولي - طرابلس (MJI)',
-                    NOW() + INTERVAL '5 days 8 hours', NOW() + INTERVAL '5 days 11 hours',
-                    450.00, 850.00, 120, 16,
-                    '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
-                )
+                    economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
+                    economy_available_seats, business_available_seats, baggage_allowance, status
+                ) VALUES 
+                ($1, $2, '8U-201', 'one_way', 'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)', NOW() - INTERVAL '1 day', NOW() - INTERVAL '1 day' + INTERVAL '3 hours', 490.00, 890.00, 343.00, 73.50, 49.00, 24.50, 115, 14, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'),
+                ($1, $2, '8U-202', 'one_way', 'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)', NOW() + INTERVAL '4 hours', NOW() + INTERVAL '7 hours', 420.00, 820.00, 294.00, 63.00, 42.00, 21.00, 120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'),
+                ($1, $2, '8U-204', 'one_way', 'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)', NOW() + INTERVAL '1 day 4 hours', NOW() + INTERVAL '1 day 7 hours', 390.00, 790.00, 273.00, 58.50, 39.00, 19.50, 118, 14, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'),
+                ($1, $2, '8U-206', 'one_way', 'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)', NOW() + INTERVAL '2 days 4 hours', NOW() + INTERVAL '2 days 7 hours', 350.00, 750.00, 245.00, 52.50, 35.00, 17.50, 120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'),
+                ($1, $2, '8U-208', 'one_way', 'مطار معيتيقة الدولي - طرابلس (MJI)', 'مطار القاهرة الدولي (CAI)', NOW() + INTERVAL '3 days 4 hours', NOW() + INTERVAL '3 days 7 hours', 410.00, 810.00, 287.00, 61.50, 41.00, 20.50, 110, 12, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'),
+                ($1, $2, '8U-205', 'one_way', 'مطار القاهرة الدولي (CAI)', 'مطار معيتيقة الدولي - طرابلس (MJI)', NOW() + INTERVAL '5 days 8 hours', NOW() + INTERVAL '5 days 11 hours', 450.00, 850.00, 315.00, 67.50, 45.00, 22.50, 120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active')
             `, [afriqiyahId, a1.rows[0].id]);
 
-            // 5. إضافة حجز أولي ذهاب وعودة برمز PNR واحد يربط الرحلتين المنفصلتين
-            const bookRes = await client.query(`
+            // 5. إضافة حجز أولي
+            await client.query(`
                 INSERT INTO bookings (
                     booking_reference, flight_id, return_flight_id, client_id, trip_type, ticket_class, seats_count, unit_price, total_price, status
                 ) VALUES (
                     'PNR-99881', $1, $2, $3, 'round_trip', 'economy', 1, 1360.00, 1360.00, 'confirmed'
-                ) RETURNING id
+                )
             `, [fTrip.rows[0].id, fReturn.rows[0].id, clientId]);
-
-            // 6. إضافة ركاب التذكرة في جدول passengers مع مقاعد رحلة الذهاب ورحلة العودة
-            await client.query(`
-                INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
-                VALUES 
-                ($1, $2, '12A', 'economy', 'سارة المنصوري', 'LBA1092834', '0912345678'),
-                ($1, $3, '14C', 'economy', 'سارة المنصوري', 'LBA1092834', '0912345678')
-            `, [bookRes.rows[0].id, fTrip.rows[0].id, fReturn.rows[0].id]);
-
-            console.log('✅ تم إدراج رحلات الطيران الفردية المزدوجة والحجوزات بنجاح.');
         }
 
-        client.release();
+        console.log(' تم تحديث وتجهيز بنية قاعدة البيانات بنجاح.');
     } catch (err) {
-        console.error(' خطأ أثناء تهيئة قاعدة البيانات :', err.message);
+        console.error(' خطأ في تهيئة قاعدة البيانات:', err);
+    } finally {
+        client.release();
     }
 }
 
 module.exports = {
     query: (text, params) => pool.query(text, params),
     initDb,
-    pool
+    pool,
 };

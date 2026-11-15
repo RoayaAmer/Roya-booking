@@ -118,9 +118,33 @@
                 </div>
             </div>
 
+            <!-- كشف الشفافية السعرية التامة (Anti-Drip Pricing Breakdown) -->
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 12px 14px; margin: 15px 0;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+                    <strong style="color: #065f46; font-size: 0.9rem;">
+                        <i class="fa-solid fa-receipt"></i> كشف الشفافية السعرية الشامل (Anti-Drip Pricing):
+                    </strong>
+                    <span class="badge" style="background: #dcfce7; color: #166534; font-size: 0.75rem;">بدون رسوم مخفية</span>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 0.82rem; color: #475569;">
+                    <div>الأجرة الأساسية (Base Fare): <strong><%= flight.base_fare %> د.ل</strong></div>
+                    <div>الضرائب ورسوم المطارات (Taxes): <strong><%= flight.taxes %> د.ل</strong></div>
+                    <div>رسوم الأمتعة (Baggage): <strong><%= flight.baggage_fee %> د.ل</strong></div>
+                    <div>رسوم إصدار التذكرة (Service): <strong><%= flight.service_fee %> د.ل</strong></div>
+                </div>
+                <% if (returnFlight) { %>
+                    <div style="margin-top: 6px; padding-top: 6px; border-top: 1px dashed #e2e8f0; font-size: 0.8rem; color: #047857;">
+                        + يشمل أيضاً نفس التفصيل الشفاف لرحلة العودة (<%= returnFlight.flight_number %>).
+                    </div>
+                <% } %>
+            </div>
+
             <!-- ملخص التكلفة الإجمالية -->
             <div style="display: flex; justify-content: space-between; align-items: center; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 12px 15px; border-radius: 4px; margin: 10px 0;">
-                <span style="font-weight: bold; color: #065f46;">المبلغ الإجمالي المستحق:</span>
+                <div>
+                    <span style="font-weight: bold; color: #065f46; display: block;">المبلغ الإجمالي النهائي المستحق:</span>
+                    <small style="color: #047857; font-size: 0.75rem;">السعر الحقيقي الصافي دون أي زيادات لاحقة</small>
+                </div>
                 <span id="total_price_calc" style="font-size: 1.3rem; font-weight: bold; color: #15803d;">0.00 د.ل</span>
             </div>
 

@@ -1,13 +1,24 @@
 // models/flight.model.js
-// استعلامات وعمليات جدول الرحلات الجوية (flights)
+// استعلامات وعمليات جدول الرحلات الجوية (flights) مع دعم المقارنة المرنة للتواريخ والشفافية السعرية التامة
 
 const db = require('../db');
 
 const FlightModel = {
-  // البحث في الرحلات الجوية وفق معايير متعددة (المطار، التاريخ، الشركة) للعملاء
+  // البحث في الرحلات الجوية وفق معايير متعددة
+  // ميزة المقارنة المرنة (Flexible-First): عند البحث بتاريخ معين، يتم جلب نافذة 7 أيام (+/- 3 أيام) باستخدام BETWEEN
+  // ميزة الشفافية السعرية (Anti-Drip Pricing): حساب حقل total_final_price في الاستعلام مباشرة
   async searchFlights({ origin, destination, date, provider_id }) {
     let query = `
-      SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+      SELECT f.*, 
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
+             p.company_name, p.iata_code, a.model_name, a.registration_code
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
@@ -23,10 +34,28 @@ const FlightModel = {
       params.push(`%${destination.trim()}%`);
       query += ` AND f.destination_airport ILIKE $${params.length}`;
     }
+
+    // شرط نافذة الـ 7 أيام (+/- 3 أيام) باستخدام BETWEEN
     if (date && date.trim() !== '') {
-      params.push(date.trim());
-      query += ` AND DATE(f.departure_time) = $${params.length}`;
+      const target = new Date(date.trim());
+      if (!isNaN(target.getTime())) {
+        const start = new Date(target);
+        start.setDate(start.getDate() - 3);
+        const end = new Date(target);
+        end.setDate(end.getDate() + 3);
+
+        const startStr = start.toISOString().split('T')[0];
+        const endStr = end.toISOString().split('T')[0];
+
+        params.push(startStr);
+        const pStart = params.length;
+        params.push(endStr);
+        const pEnd = params.length;
+
+        query += ` AND DATE(f.departure_time) BETWEEN $${pStart} AND $${pEnd}`;
+      }
     }
+
     if (provider_id && String(provider_id).trim() !== '') {
       params.push(parseInt(provider_id));
       query += ` AND f.provider_id = $${params.length}`;
@@ -38,11 +67,20 @@ const FlightModel = {
     return result.rows;
   },
 
-  // جلب تفاصيل رحلة جوية معينة بواسطة المعرف
+  // جلب تفاصيل رحلة جوية معينة بواسطة المعرف مع الحساب السعري الشامل
   async findById(id) {
     const result = await db.query(
       `
-      SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code
+      SELECT f.*, 
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
+             p.company_name, p.iata_code, a.model_name, a.registration_code
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
@@ -53,11 +91,20 @@ const FlightModel = {
     return result.rows[0] || null;
   },
 
-  // جلب تفاصيل رحلة مع إمكانية التحقق للمزود
+  // جلب تفاصيل رحلة مع التحقق للمزود
   async findByProviderAndId(flightId, providerId) {
     const result = await db.query(
       `
-      SELECT f.*, a.model_name, a.registration_code, p.company_name
+      SELECT f.*, 
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
+             a.model_name, a.registration_code, p.company_name
       FROM flights f
       JOIN providers p ON f.provider_id = p.id
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
@@ -68,10 +115,18 @@ const FlightModel = {
     return result.rows[0] || null;
   },
 
-  // جلب رحلات شركة الطيران مع إحصائيات المقاعد والمبيعات وإمكانية الفلترة والحد
+  // جلب رحلات شركة الطيران مع إحصائيات المقاعد والمبيعات والفلترة
   async getByProviderWithStats(providerId, filters = {}, limit = null) {
     let query = `
       SELECT f.*, a.model_name, a.registration_code,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS total_booked,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ticket_class = 'economy' THEN b.seats_count ELSE 0 END), 0) AS economy_booked,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' AND b.ticket_class = 'business' THEN b.seats_count ELSE 0 END), 0) AS business_booked,
@@ -126,6 +181,14 @@ const FlightModel = {
   async getAllForAdmin(filters = {}, limit = null) {
     let query = `
       SELECT f.*, p.company_name, p.iata_code, a.model_name, a.registration_code,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.seats_count ELSE 0 END), 0) AS total_booked,
              COALESCE(SUM(CASE WHEN b.status = 'confirmed' THEN b.total_price ELSE 0 END), 0) AS total_sales
       FROM flights f
@@ -170,20 +233,28 @@ const FlightModel = {
     return result.rows;
   },
 
-  // إضافة رحلة جوية جديدة
+  // إضافة رحلة جوية جديدة مع حفظ تفاصيل التسعير الشفاف
   async create({
     provider_id, aircraft_id, flight_number, origin_airport, destination_airport,
     departure_time, arrival_time, economy_price, business_price,
+    base_fare, taxes, baggage_fee, service_fee,
     economy_seats, business_seats, baggage_allowance
   }) {
+    const ecoPrice = parseFloat(economy_price);
+    const base = base_fare ? parseFloat(base_fare) : parseFloat((ecoPrice * 0.70).toFixed(2));
+    const tax = taxes ? parseFloat(taxes) : parseFloat((ecoPrice * 0.15).toFixed(2));
+    const baggage = baggage_fee ? parseFloat(baggage_fee) : parseFloat((ecoPrice * 0.10).toFixed(2));
+    const service = service_fee ? parseFloat(service_fee) : parseFloat((ecoPrice * 0.05).toFixed(2));
+
     const result = await db.query(
       `
       INSERT INTO flights (
         provider_id, aircraft_id, flight_number, trip_type,
         origin_airport, destination_airport, departure_time, arrival_time,
-        economy_price, business_price, economy_available_seats, business_available_seats,
+        economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
+        economy_available_seats, business_available_seats,
         baggage_allowance, status
-      ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, 'active')
+      ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'active')
       RETURNING *
       `,
       [
@@ -194,8 +265,12 @@ const FlightModel = {
         destination_airport.trim(),
         departure_time,
         arrival_time,
-        economy_price,
+        ecoPrice,
         business_price,
+        base,
+        tax,
+        baggage,
+        service,
         economy_seats,
         business_seats,
         baggage_allowance || '30 كجم مسجل + 7 كجم حقيبة يد'

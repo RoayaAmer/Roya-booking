@@ -1,13 +1,102 @@
 // controllers/client.controller.js
-// التحكم في تصفح وبحث وحجز وإلغاء رحلات الطيران للعملاء
+// التحكم في تصفح وبحث وحجز وإلغاء رحلات الطيران للعملاء مع دعم المقارنة المرنة والشفافية السعرية
 
 const ProviderModel = require('../models/provider.model');
 const FlightModel = require('../models/flight.model');
 const BookingModel = require('../models/booking.model');
 const PassengerModel = require('../models/passenger.model');
 
+// دالة مساعدة لتوليد مصفوفة أسعار نافذة الـ 7 أيام (+/- 3 أيام) ومطابقة اليوم الأرخص سعراً
+function buildPriceMatrix(targetDateStr, flights) {
+  const arabicDays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+
+  let centerDate;
+  if (targetDateStr && targetDateStr.trim() !== '') {
+    const parts = targetDateStr.trim().split('-');
+    if (parts.length === 3) {
+      centerDate = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+    } else {
+      centerDate = new Date(targetDateStr.trim());
+    }
+  } else if (flights.length > 0) {
+    centerDate = new Date(flights[0].departure_time);
+  } else {
+    centerDate = new Date();
+  }
+
+  if (isNaN(centerDate.getTime())) centerDate = new Date();
+
+  const targetYear = centerDate.getFullYear();
+  const targetMonth = String(centerDate.getMonth() + 1).padStart(2, '0');
+  const targetDay = String(centerDate.getDate()).padStart(2, '0');
+  const targetDateOnly = targetDateStr ? targetDateStr.trim() : `${targetYear}-${targetMonth}-${targetDay}`;
+
+  const days = [];
+  let minPrice = Infinity;
+  let cheapestDate = null;
+  let cheapestFormattedDate = null;
+
+  for (let i = -3; i <= 3; i++) {
+    const cur = new Date(centerDate);
+    cur.setDate(centerDate.getDate() + i);
+
+    const y = cur.getFullYear();
+    const m = String(cur.getMonth() + 1).padStart(2, '0');
+    const d = String(cur.getDate()).padStart(2, '0');
+    const dateStr = `${y}-${m}-${d}`;
+
+    // فلترة الرحلات التي تقلع في هذا التاريخ
+    const matchingFlights = flights.filter(f => {
+      const fDate = new Date(f.departure_time);
+      const fy = fDate.getFullYear();
+      const fm = String(fDate.getMonth() + 1).padStart(2, '0');
+      const fd = String(fDate.getDate()).padStart(2, '0');
+      return `${fy}-${fm}-${fd}` === dateStr;
+    });
+
+    let lowest = null;
+    if (matchingFlights.length > 0) {
+      lowest = Math.min(...matchingFlights.map(f => parseFloat(f.total_final_price || f.economy_price)));
+      if (lowest < minPrice) {
+        minPrice = lowest;
+        cheapestDate = dateStr;
+        cheapestFormattedDate = `${cur.getDate()} ${arabicMonths[cur.getMonth()]}`;
+      }
+    }
+
+    days.push({
+      date: dateStr,
+      dayName: arabicDays[cur.getDay()],
+      formattedDate: `${cur.getDate()} ${arabicMonths[cur.getMonth()]}`,
+      lowestPrice: lowest !== null ? lowest.toFixed(2) : null,
+      flightsCount: matchingFlights.length,
+      isSearchedDate: dateStr === targetDateOnly,
+      isCheapest: false
+    });
+  }
+
+  // تمييز اليوم الأرخص على الإطلاق في نافذة الـ 7 أيام
+  if (minPrice < Infinity) {
+    days.forEach(item => {
+      if (item.lowestPrice && parseFloat(item.lowestPrice) === minPrice) {
+        item.isCheapest = true;
+      }
+    });
+  }
+
+  return {
+    days,
+    cheapestPrice: minPrice < Infinity ? minPrice.toFixed(2) : null,
+    cheapestDate,
+    cheapestFormattedDate,
+    targetDate: targetDateOnly,
+    hasFlights: flights.length > 0
+  };
+}
+
 const ClientController = {
-  // الصفحة الرئيسية: تصفح وبحث رحلات الطيران (ذهاب فقط أو ذهاب وعودة)
+  // الصفحة الرئيسية: تصفح وبحث رحلات الطيران مع المقارنة المرنة والشفافية السعرية
   async showHomePage(req, res) {
     if (req.session.user) {
       if (req.session.user.role === 'provider') return res.redirect('/provider');
@@ -28,7 +117,7 @@ const ClientController = {
       const providers = await ProviderModel.getActiveProviders();
 
       if (isRoundTrip) {
-        // رحلات الذهاب المستقلة (من أ إلى ب) ورحلات العودة المستقلة (من ب إلى أ)
+        // رحلات الذهاب ورحلات العودة بنافذة مرنة
         const [outboundFlights, returnFlights] = await Promise.all([
           FlightModel.searchFlights({
             origin,
@@ -44,12 +133,17 @@ const ClientController = {
           })
         ]);
 
+        const priceMatrix = buildPriceMatrix(departure_date, outboundFlights);
+        const returnPriceMatrix = buildPriceMatrix(return_date, returnFlights);
+
         return res.render('client/index', {
           isRoundTrip: true,
           outboundFlights,
           returnFlights,
           flights: outboundFlights,
           providers,
+          priceMatrix,
+          returnPriceMatrix,
           search: {
             origin,
             destination,
@@ -61,7 +155,7 @@ const ClientController = {
           title: 'رحلات الذهاب والعودة المتاحة'
         });
       } else {
-        // رحلات ذهاب فقط
+        // رحلات ذهاب فقط مع مصفوفة الأسعار المرنة لـ 7 أيام
         const flights = await FlightModel.searchFlights({
           origin,
           destination,
@@ -69,12 +163,15 @@ const ClientController = {
           provider_id
         });
 
+        const priceMatrix = buildPriceMatrix(departure_date, flights);
+
         return res.render('client/index', {
           isRoundTrip: false,
           flights,
           outboundFlights: flights,
           returnFlights: [],
           providers,
+          priceMatrix,
           search: {
             origin,
             destination,
@@ -198,13 +295,13 @@ const ClientController = {
         }
       }
 
-      // حساب الأسعار
+      // حساب الأسعار الإجمالية الشفافة
       const outboundUnitPrice = ticketClass === 'business'
         ? parseFloat(flight.business_price)
-        : parseFloat(flight.economy_price);
+        : parseFloat(flight.total_final_price || flight.economy_price);
 
       const returnUnitPrice = returnFlight
-        ? (ticketClass === 'business' ? parseFloat(returnFlight.business_price) : parseFloat(returnFlight.economy_price))
+        ? (ticketClass === 'business' ? parseFloat(returnFlight.business_price) : parseFloat(returnFlight.total_final_price || returnFlight.economy_price))
         : 0;
 
       const unitPrice = outboundUnitPrice + returnUnitPrice;

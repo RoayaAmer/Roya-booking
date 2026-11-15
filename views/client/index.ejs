@@ -5,12 +5,12 @@
         <img src="/assets/logo.png" alt="شعار رؤيا للطيران" class="hero-logo-img">
         <div>
             <h1>سافر إلى وجهتك القادمة مع رؤيا للطيران</h1>
-            <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع اختيار الدرجة السياحية أو رجال الأعمال</p>
+            <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع الشفافية السعرية التامة ومقارنة الأسعار المرنة</p>
         </div>
     </div>
 </section>
 
-<!-- شريط البحث والتصفية المرن (Flexbox Filter Bar - مدمج وموفر للمساحة) -->
+<!-- شريط البحث والتصفية المرن (Flexbox Filter Bar) -->
 <div class="search-card">
     <form action="/" method="GET" class="search-form-flex" id="searchFlightForm">
         <!-- نوع الرحلة -->
@@ -40,7 +40,7 @@
             <input type="date" id="departure_date" name="departure_date" class="form-control" value="<%= search.departure_date || '' %>">
         </div>
 
-        <!-- روزنامة تاريخ العودة (تظهر عند اختيار ذهاب وعودة) -->
+        <!-- روزنامة تاريخ العودة -->
         <div class="search-field-item" id="returnDateField" style="<%= search.trip_type === 'round_trip' ? 'display: flex;' : 'display: none;' %>">
             <label for="return_date">تاريخ العودة:</label>
             <input type="date" id="return_date" name="return_date" class="form-control" value="<%= search.return_date || '' %>">
@@ -71,12 +71,111 @@
     </form>
 </div>
 
+<!-- ============================================================== -->
+<!-- 1. شريط مصفوفة الأسعار والتواريخ المرنة (Price Matrix Bar)      -->
+<!-- ============================================================== -->
+<% if (typeof priceMatrix !== 'undefined' && priceMatrix && priceMatrix.days && priceMatrix.days.length > 0) { %>
+    <div class="matrix-container" id="priceMatrixSection">
+        <div class="matrix-header">
+            <div>
+                <h3 class="matrix-title">
+                    <i class="fa-solid fa-calendar-days" style="color: #2563eb;"></i>
+                    مصفوفة الأسعار والتواريخ المرنة (7-Day Flexible Fare Bar)
+                </h3>
+                <small style="color: #64748b; display: block; margin-top: 2px;">
+                    مقارنة أسعار الرحلات في نافذة 7 أيام (+/- 3 أيام) — انقر على أي يوم لفلترة النتائج فورياً دون إعادة تحميل الصفحة
+                </small>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <% if (priceMatrix.cheapestPrice) { %>
+                    <span class="badge badge-active" style="background: #dcfce7; color: #15803d; border: 1px solid #86efac; font-size: 0.85rem; padding: 4px 10px;">
+                        <i class="fa-solid fa-tag"></i> أرخص يوم في النافذة: <strong><%= priceMatrix.cheapestPrice %> د.ل</strong> (<%= priceMatrix.cheapestFormattedDate %>)
+                    </span>
+                <% } %>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnShowAllDays" onclick="filterByMatrixDate('all')">
+                    عرض كافة الأيام (7)
+                </button>
+            </div>
+        </div>
+
+        <!-- شريط الأيام الأفقي السبعة -->
+        <div class="matrix-bar">
+            <% priceMatrix.days.forEach(function(day) { %>
+                <div class="matrix-day-card <%= day.isCheapest ? 'cheapest' : '' %> <%= day.isSearchedDate ? 'active' : '' %> <%= !day.hasFlights ? 'no-flights' : '' %>"
+                     id="matrix-card-<%= day.date %>"
+                     data-date="<%= day.date %>"
+                     onclick="filterByMatrixDate('<%= day.date %>')">
+                    <div>
+                        <div class="matrix-day-name"><%= day.dayName %></div>
+                        <div class="matrix-date-text"><%= day.formattedDate %></div>
+                    </div>
+                    <div>
+                        <% if (day.lowestPrice) { %>
+                            <div class="matrix-price-val">من <%= day.lowestPrice %> <small style="font-size: 0.7rem;">د.ل</small></div>
+                            <% if (day.isCheapest) { %>
+                                <span class="matrix-cheapest-pill"><i class="fa-solid fa-star"></i> الأرخص</span>
+                            <% } else if (day.isSearchedDate) { %>
+                                <span class="matrix-searched-pill">المختار</span>
+                            <% } else { %>
+                                <span style="font-size: 0.72rem; color: #64748b; display: block; margin-top: 3px;"><%= day.flightsCount %> رحلات</span>
+                            <% } %>
+                        <% } else { %>
+                            <div class="matrix-no-flights-text">لا رحلات</div>
+                            <% if (day.isSearchedDate) { %>
+                                <span class="matrix-searched-pill">المختار</span>
+                            <% } %>
+                        <% } %>
+                    </div>
+                </div>
+            <% }); %>
+        </div>
+
+        <div id="matrixFilterFeedback" style="display: none; margin-top: 10px; font-size: 0.85rem; color: #1e40af; background: #eff6ff; padding: 6px 12px; border-radius: 4px; border: 1px solid #bfdbfe;">
+            <!-- رسالة تفاعلية تُحدث عبر JavaScript -->
+        </div>
+    </div>
+<% } %>
+
+<!-- ============================================================== -->
+<!-- 2. راية ومفتاح الشفافية السعرية التامة (Anti-Drip Pricing Mode) -->
+<!-- ============================================================== -->
+<div class="honest-pricing-banner">
+    <div class="honest-pricing-text">
+        <div class="honest-icon-box">
+            <i class="fa-solid fa-shield-halved"></i>
+        </div>
+        <div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <h3 style="margin: 0; font-size: 1.05rem; color: #065f46;">نمط الأسعار الشفافة (Honest Pricing Mode)</h3>
+                <span class="badge" style="background: #bbf7d0; color: #14532d; font-size: 0.75rem; font-weight: bold;">Anti-Drip Pricing</span>
+            </div>
+            <p style="margin: 2px 0 0 0; font-size: 0.82rem; color: #047857;">
+                مكافحة التقطير السعري والرسوم الخفية: السعر المعروض هو السعر الإجمالي النهائي المستحق شاملاً كافة الضرائب ورسوم الأمتعة والخدمة
+            </p>
+        </div>
+    </div>
+    <div class="honest-toggle-wrap">
+        <label class="honest-switch" title="التبديل بين إظهار أو إخفاء تفصيل الرسوم على كل تذكرة">
+            <input type="checkbox" id="honestPricingToggle" onchange="toggleHonestPricing(this.checked)">
+            <span class="honest-slider"></span>
+        </label>
+        <label for="honestPricingToggle" class="honest-toggle-label" id="honestToggleLabel">
+            عرض تفصيل الرسوم لجميع التذاكر
+        </label>
+    </div>
+</div>
+
+<div id="noFlightsMatrixNotice" style="display: none; background: white; border: 1px dashed #cbd5e1; border-radius: 5px; padding: 35px; text-align: center; color: #64748b; margin-bottom: 25px;">
+    <p style="margin-bottom: 10px; font-size: 1.05rem;">لا توجد رحلات متوفرة في هذا اليوم المحدد.</p>
+    <button type="button" class="btn btn-secondary btn-sm" onclick="filterByMatrixDate('all')">عرض رحلات الأيام الأخرى في شريط الأسعار أعلاه</button>
+</div>
+
 <% if (isRoundTrip) { %>
     <!-- ============================================================== -->
     <!-- نمط عرض رحلات الذهاب والعودة كمسارين منفصلين ومستقلين -->
     <!-- ============================================================== -->
-    <div class="roundtrip-container">
-        <!-- 1. رحلات الذهاب (من مطار الإقلاع إلى مطار الوجهة) -->
+    <div class="roundtrip-container" id="flightsContainer">
+        <!-- 1. رحلات الذهاب -->
         <div class="leg-section">
             <div class="leg-header">
                 <h3>
@@ -86,7 +185,7 @@
                     <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; color: #64748b;"></i> 
                     <%= search.destination ? search.destination : 'مطار الوجهة' %>
                 </h3>
-                <span style="font-size: 0.85rem; color: #64748b;">المتاح: <%= outboundFlights.length %> رحلة</span>
+                <span style="font-size: 0.85rem; color: #64748b;" id="outboundCountLabel">المتاح: <%= outboundFlights.length %> رحلة</span>
             </div>
 
             <% if (outboundFlights.length === 0) { %>
@@ -96,7 +195,8 @@
             <% } else { %>
                 <div class="trips-grid">
                     <% outboundFlights.forEach(function(f, idx) { %>
-                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>">
+                        <% const fDateStr = new Date(f.departure_time).toISOString().split('T')[0]; %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>" data-flight-date="<%= fDateStr %>">
                             <div>
                                 <div class="trip-header">
                                     <div class="flight-badges">
@@ -123,23 +223,61 @@
                             </div>
 
                             <div>
+                                <!-- صندوق السعر الشفاف الأولي -->
                                 <div class="trip-pricing-box" style="margin-bottom: 8px;">
                                     <div>
-                                        <span style="font-size: 0.75rem; color: #64748b; display: block;">سعر الذهاب:</span>
-                                        <div class="price-tag"><%= f.economy_price %> <small>د.ل</small></div>
+                                        <span style="font-size: 0.72rem; color: #166534; font-weight: bold; display: block;">
+                                            <i class="fa-solid fa-circle-check"></i> السعر الصافي النهائي:
+                                        </span>
+                                        <div class="price-tag"><%= f.total_final_price || f.economy_price %> <small>د.ل</small></div>
                                     </div>
-                                    <div style="font-size: 0.8rem; color: #64748b;">
+                                    <div style="font-size: 0.8rem; color: #64748b; text-align: left;">
                                         المقاعد: <strong><%= f.economy_available_seats + f.business_available_seats %></strong>
+                                        <div>
+                                            <button type="button" class="btn-text-receipt" onclick="toggleCardReceipt('receipt-<%= f.id %>')">
+                                                <i class="fa-solid fa-receipt"></i> تفصيل الرسوم
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div class="trip-actions">
+                                <!-- كشف الفاتورة الشفافة المنزلق (Slide-down Receipt) -->
+                                <div class="price-receipt-card" id="receipt-<%= f.id %>">
+                                    <div class="receipt-inner">
+                                        <div class="receipt-title">
+                                            <span><i class="fa-solid fa-file-invoice-dollar"></i> كشف الرسوم الشفاف (مكافحة Drip-Pricing)</span>
+                                            <span class="receipt-code">شامل ونهائي</span>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>الأجرة الأساسية (Base Fare):</span>
+                                            <strong><%= f.base_fare %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>الضرائب ورسوم المطارات (Taxes):</span>
+                                            <strong><%= f.taxes %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>رسوم الأمتعة والحقائب (Baggage Fee):</span>
+                                            <strong><%= f.baggage_fee %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>رسوم الخدمة وإصدار التذكرة (Service Fee):</span>
+                                            <strong><%= f.service_fee %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-total-line">
+                                            <span>الإجمالي النهائي المستحق:</span>
+                                            <span class="receipt-total-val"><%= f.total_final_price || f.economy_price %> د.ل</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="trip-actions" style="margin-top: 8px;">
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
                                         التفاصيل
                                     </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
                                         <input type="radio" name="selected_outbound" value="<%= f.id %>" 
-                                               data-price="<%= f.economy_price %>" data-num="<%= f.flight_number %>"
+                                               data-price="<%= f.total_final_price || f.economy_price %>" data-num="<%= f.flight_number %>"
                                                <%= idx === 0 ? 'checked' : '' %> onchange="onFlightSelectionChange()">
                                         اختيار الذهاب
                                     </label>
@@ -151,7 +289,7 @@
             <% } %>
         </div>
 
-        <!-- 2. رحلات العودة المستقلة (من مطار الوجهة إلى مطار الإقلاع) -->
+        <!-- 2. رحلات العودة المستقلة -->
         <div class="leg-section">
             <div class="leg-header">
                 <h3>
@@ -171,7 +309,8 @@
             <% } else { %>
                 <div class="trips-grid">
                     <% returnFlights.forEach(function(f, idx) { %>
-                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>">
+                        <% const fDateStr = new Date(f.departure_time).toISOString().split('T')[0]; %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>" data-flight-date="<%= fDateStr %>">
                             <div>
                                 <div class="trip-header">
                                     <div class="flight-badges">
@@ -200,21 +339,58 @@
                             <div>
                                 <div class="trip-pricing-box" style="margin-bottom: 8px;">
                                     <div>
-                                        <span style="font-size: 0.75rem; color: #64748b; display: block;">سعر العودة:</span>
-                                        <div class="price-tag"><%= f.economy_price %> <small>د.ل</small></div>
+                                        <span style="font-size: 0.72rem; color: #166534; font-weight: bold; display: block;">
+                                            <i class="fa-solid fa-circle-check"></i> السعر الصافي النهائي:
+                                        </span>
+                                        <div class="price-tag"><%= f.total_final_price || f.economy_price %> <small>د.ل</small></div>
                                     </div>
-                                    <div style="font-size: 0.8rem; color: #64748b;">
+                                    <div style="font-size: 0.8rem; color: #64748b; text-align: left;">
                                         المقاعد: <strong><%= f.economy_available_seats + f.business_available_seats %></strong>
+                                        <div>
+                                            <button type="button" class="btn-text-receipt" onclick="toggleCardReceipt('receipt-<%= f.id %>')">
+                                                <i class="fa-solid fa-receipt"></i> تفصيل الرسوم
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <div class="trip-actions">
+                                <!-- كشف الفاتورة الشفافة المنزلق -->
+                                <div class="price-receipt-card" id="receipt-<%= f.id %>">
+                                    <div class="receipt-inner">
+                                        <div class="receipt-title">
+                                            <span><i class="fa-solid fa-file-invoice-dollar"></i> كشف الرسوم الشفاف (مكافحة Drip-Pricing)</span>
+                                            <span class="receipt-code">شامل ونهائي</span>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>الأجرة الأساسية (Base Fare):</span>
+                                            <strong><%= f.base_fare %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>الضرائب ورسوم المطارات (Taxes):</span>
+                                            <strong><%= f.taxes %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>رسوم الأمتعة والحقائب (Baggage Fee):</span>
+                                            <strong><%= f.baggage_fee %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-line">
+                                            <span>رسوم الخدمة وإصدار التذكرة (Service Fee):</span>
+                                            <strong><%= f.service_fee %> د.ل</strong>
+                                        </div>
+                                        <div class="receipt-total-line">
+                                            <span>الإجمالي النهائي المستحق:</span>
+                                            <span class="receipt-total-val"><%= f.total_final_price || f.economy_price %> د.ل</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="trip-actions" style="margin-top: 8px;">
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
                                         التفاصيل
                                     </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
                                         <input type="radio" name="selected_return" value="<%= f.id %>" 
-                                               data-price="<%= f.economy_price %>" data-num="<%= f.flight_number %>"
+                                               data-price="<%= f.total_final_price || f.economy_price %>" data-num="<%= f.flight_number %>"
                                                <%= idx === 0 ? 'checked' : '' %> onchange="onFlightSelectionChange()">
                                         اختيار العودة
                                     </label>
@@ -234,7 +410,7 @@
                     <strong id="summaryFlightsLabel" style="font-size: 1rem; color: #60a5fa;">--</strong>
                 </div>
                 <div>
-                    <span style="font-size: 0.8rem; color: #94a3b8; display: block;">إجمالي سعر التذكرتين يبدأ من:</span>
+                    <span style="font-size: 0.8rem; color: #94a3b8; display: block;">إجمالي السعر الشفاف للتذكرتين:</span>
                     <strong id="summaryTotalPriceLabel" style="font-size: 1.25rem; color: #4ade80;">-- د.ل</strong>
                 </div>
                 <button type="button" class="btn btn-primary" onclick="proceedRoundTripBooking()" style="padding: 9px 20px; font-weight: bold;">
@@ -249,7 +425,7 @@
     <!-- ============================================================== -->
     <div class="section-title">
         <h2>الرحلات الجوية المتاحة</h2>
-        <span style="font-size: 0.9rem; color: #64748b;">المتاح: <%= flights.length %> رحلة</span>
+        <span style="font-size: 0.9rem; color: #64748b;" id="flightResultsCount">المتاح: <%= flights.length %> رحلة</span>
     </div>
 
     <% if (flights.length === 0) { %>
@@ -258,9 +434,10 @@
             <a href="/" class="btn btn-secondary btn-sm">عرض كافة الرحلات الجوية</a>
         </div>
     <% } else { %>
-        <div class="trips-grid">
+        <div class="trips-grid" id="flightsGrid">
             <% flights.forEach(function(flight) { %>
-                <div class="trip-card">
+                <% const fDateStr = new Date(flight.departure_time).toISOString().split('T')[0]; %>
+                <div class="trip-card" data-flight-date="<%= fDateStr %>">
                     <div>
                         <div class="trip-header">
                             <div class="flight-badges">
@@ -292,17 +469,55 @@
                     </div>
 
                     <div>
-                        <div class="trip-pricing-box" style="margin-bottom: 10px;">
+                        <!-- صندوق السعر الشفاف الأولي -->
+                        <div class="trip-pricing-box" style="margin-bottom: 8px;">
                             <div>
-                                <span style="font-size: 0.8rem; color: #64748b; display: block;">سعر التذكرة يبدأ من:</span>
-                                <div class="price-tag"><%= flight.economy_price %> <small>د.ل</small></div>
+                                <span style="font-size: 0.72rem; color: #166534; font-weight: bold; display: block;">
+                                    <i class="fa-solid fa-circle-check"></i> السعر الصافي النهائي:
+                                </span>
+                                <div class="price-tag"><%= flight.total_final_price || flight.economy_price %> <small>د.ل</small></div>
                             </div>
                             <div style="text-align: left; font-size: 0.8rem; color: #64748b;">
                                 مقاعد متاحة: <strong><%= flight.economy_available_seats + flight.business_available_seats %></strong>
+                                <div>
+                                    <button type="button" class="btn-text-receipt" onclick="toggleCardReceipt('receipt-<%= flight.id %>')">
+                                        <i class="fa-solid fa-receipt"></i> تفصيل الرسوم
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="trip-actions">
+                        <!-- كشف الفاتورة الشفافة المنزلق (Slide-down Receipt) -->
+                        <div class="price-receipt-card" id="receipt-<%= flight.id %>">
+                            <div class="receipt-inner">
+                                <div class="receipt-title">
+                                    <span><i class="fa-solid fa-file-invoice-dollar"></i> كشف الرسوم الشفاف (مكافحة Drip-Pricing)</span>
+                                    <span class="receipt-code">شامل ونهائي</span>
+                                </div>
+                                <div class="receipt-line">
+                                    <span>الأجرة الأساسية (Base Fare):</span>
+                                    <strong><%= flight.base_fare %> د.ل</strong>
+                                </div>
+                                <div class="receipt-line">
+                                    <span>الضرائب ورسوم المطارات (Taxes):</span>
+                                    <strong><%= flight.taxes %> د.ل</strong>
+                                </div>
+                                <div class="receipt-line">
+                                    <span>رسوم الأمتعة والحقائب (Baggage Fee):</span>
+                                    <strong><%= flight.baggage_fee %> د.ل</strong>
+                                </div>
+                                <div class="receipt-line">
+                                    <span>رسوم الخدمة وإصدار التذكرة (Service Fee):</span>
+                                    <strong><%= flight.service_fee %> د.ل</strong>
+                                </div>
+                                <div class="receipt-total-line">
+                                    <span>المجموع النهائي المستحق:</span>
+                                    <span class="receipt-total-val"><%= flight.total_final_price || flight.economy_price %> د.ل</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="trip-actions" style="margin-top: 8px;">
                             <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(flight) %>)">
                                 تفاصيل الرحلة
                             </button>
@@ -349,6 +564,89 @@
         } else {
             returnField.style.display = 'none';
             document.getElementById('return_date').value = '';
+        }
+    }
+
+    // ==============================================================
+    // المنطق التفاعلي لشريط مصفوفة التواريخ المرنة (Price Matrix Filter)
+    // ==============================================================
+    function filterByMatrixDate(targetDate) {
+        const cards = document.querySelectorAll('.trip-card[data-flight-date]');
+        const dayCards = document.querySelectorAll('.matrix-day-card');
+        const feedbackEl = document.getElementById('matrixFilterFeedback');
+        const emptyNotice = document.getElementById('noFlightsMatrixNotice');
+        const flightsGrid = document.getElementById('flightsGrid') || document.getElementById('flightsContainer');
+
+        // تحديث المظهر النشط على بطاقات أيام المصفوفة
+        dayCards.forEach(c => {
+            if (targetDate === 'all') {
+                c.classList.remove('active');
+            } else if (c.dataset.date === targetDate) {
+                c.classList.add('active');
+            } else {
+                c.classList.remove('active');
+            }
+        });
+
+        let visibleCount = 0;
+
+        cards.forEach(card => {
+            if (targetDate === 'all' || card.dataset.flightDate === targetDate) {
+                card.style.display = 'flex';
+                visibleCount++;
+            } else {
+                card.style.display = 'none';
+            }
+        });
+
+        // رسالة الإفادة السريعة
+        if (feedbackEl) {
+            feedbackEl.style.display = 'block';
+            if (targetDate === 'all') {
+                feedbackEl.innerHTML = `<i class="fa-solid fa-check"></i> يتم الآن عرض كافة الرحلات لجميع أيام النافذة (${visibleCount} رحلة)`;
+            } else {
+                feedbackEl.innerHTML = `<i class="fa-solid fa-filter"></i> تصفية فورية: تم عرض <strong>${visibleCount}</strong> رحلة ليوم <strong>${targetDate}</strong>`;
+            }
+        }
+
+        // إظهار إشعار الفراغ إن لم تكن هناك رحلات في اليوم المختار
+        if (visibleCount === 0) {
+            if (emptyNotice) emptyNotice.style.display = 'block';
+            if (flightsGrid) flightsGrid.style.display = 'none';
+        } else {
+            if (emptyNotice) emptyNotice.style.display = 'none';
+            if (flightsGrid) flightsGrid.style.display = '';
+        }
+
+        const countHeader = document.getElementById('flightResultsCount');
+        if (countHeader) countHeader.innerText = `المتاح: ${visibleCount} رحلة`;
+    }
+
+    // ==============================================================
+    // المنطق التفاعلي لمفتاح الشفافية السعرية التامة (Honest Pricing Toggle)
+    // ==============================================================
+    function toggleHonestPricing(isExpanded) {
+        const receipts = document.querySelectorAll('.price-receipt-card');
+        const label = document.getElementById('honestToggleLabel');
+
+        receipts.forEach(r => {
+            if (isExpanded) {
+                r.classList.add('is-open');
+            } else {
+                r.classList.remove('is-open');
+            }
+        });
+
+        if (label) {
+            label.innerText = isExpanded ? 'إخفاء تفصيل الرسوم الإضافية' : 'عرض تفصيل الرسوم لجميع التذاكر';
+        }
+    }
+
+    // فتح وإغلاق كشف فاتورة تذكرة فردية
+    function toggleCardReceipt(receiptId) {
+        const el = document.getElementById(receiptId);
+        if (el) {
+            el.classList.toggle('is-open');
         }
     }
 
@@ -406,10 +704,33 @@
                 <span>سياسة الأمتعة:</span>
                 <strong>${flight.baggage_allowance}</strong>
             </div>
-            <div class="modal-row">
-                <span>الدرجة السياحية (Economy):</span>
-                <span><strong>${flight.economy_price} د.ل</strong> (متبقي ${flight.economy_available_seats} مقعد)</span>
+            
+            <div style="background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 4px; padding: 10px; margin: 10px 0;">
+                <div style="font-weight: bold; color: #166534; margin-bottom: 6px; font-size: 0.85rem;">
+                    <i class="fa-solid fa-receipt"></i> تفصيل السعر الشفاف (Anti-Drip Pricing):
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#475569; padding:2px 0;">
+                    <span>الأجرة الأساسية (Base Fare):</span>
+                    <strong>${flight.base_fare || (flight.economy_price * 0.7).toFixed(2)} د.ل</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#475569; padding:2px 0;">
+                    <span>الضرائب ورسوم المطارات (Taxes):</span>
+                    <strong>${flight.taxes || (flight.economy_price * 0.15).toFixed(2)} د.ل</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#475569; padding:2px 0;">
+                    <span>رسوم الأمتعة (Baggage):</span>
+                    <strong>${flight.baggage_fee || (flight.economy_price * 0.1).toFixed(2)} د.ل</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:#475569; padding:2px 0;">
+                    <span>رسوم الخدمة (Service Fee):</span>
+                    <strong>${flight.service_fee || (flight.economy_price * 0.05).toFixed(2)} د.ل</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:0.9rem; font-weight:bold; color:#065f46; border-top:1px dashed #cbd5e1; margin-top:4px; padding-top:4px;">
+                    <span>السعر النهائي الصافي:</span>
+                    <span>${flight.total_final_price || flight.economy_price} د.ل</span>
+                </div>
             </div>
+
             <div class="modal-row">
                 <span>درجة رجال الأعمال (Business):</span>
                 <span><strong style="color: #9d174d;">${flight.business_price} د.ل</strong> (متبقي ${flight.business_available_seats} مقعد)</span>
@@ -435,7 +756,6 @@
         document.getElementById('flightModal').classList.remove('active');
     }
 
-    // تهيئة الملخص عند تحميل الصفحة في وضع الذهاب والعودة
     document.addEventListener('DOMContentLoaded', () => {
         onFlightSelectionChange();
     });
