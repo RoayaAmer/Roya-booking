@@ -7,13 +7,16 @@
             استعراض وتعديل حالات التذاكر والتحقق من الحجوزات وحل النزاعات واسترجاع التذاكر للمسافرين
         </p>
     </div>
-    <div style="display: flex; gap: 8px;">
+    <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="/admin/bookings/export-csv" class="btn btn-sm" style="background: #15803d; color: white;">
+            <i class="fa-solid fa-file-csv"></i> تصدير كافة الحجوزات (CSV)
+        </a>
         <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة القيادة</a>
         <a href="/admin/flights" class="btn btn-primary btn-sm">مراقبة الرحلات</a>
     </div>
 </div>
 
-<!-- صندوق الفلترة والبحث السريع -->
+<!-- صندوق الفلترة والبحث السريع ونطاق التواريخ لتصدير التقارير (US-06) -->
 <div style="background: white; border: 1px solid #d1d5db; border-radius: 4px; padding: 14px 18px; margin-bottom: 18px;">
     <!-- أزرار تصفية الحالات السريعة -->
     <div style="margin-bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid #f3f4f6; padding-bottom: 10px;">
@@ -39,18 +42,18 @@
         </a>
     </div>
 
-    <!-- نموذج البحث بالاسم ورقم الحجز والشركة -->
-    <form action="/admin/bookings" method="GET" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
+    <!-- نموذج البحث بالاسم ورقم الحجز ونطاق التواريخ -->
+    <form action="/admin/bookings" method="GET" id="bookingsFilterForm" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end;">
         <% if (selectedStatus) { %>
             <input type="hidden" name="status" value="<%= selectedStatus %>">
         <% } %>
 
-        <div style="flex: 2; min-width: 220px;">
-            <label for="search" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">بحث برقم الحجز (PNR) أو اسم المسافر أو هاتفه أو رقم الرحلة:</label>
+        <div style="flex: 2; min-width: 200px;">
+            <label for="search" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">بحث برقم PNR أو المسافر أو الهاتف:</label>
             <input type="text" id="search" name="search" class="form-control" value="<%= search || '' %>" placeholder="مثال: PNR-12345، محمد، 091..." style="padding: 6px 10px; font-size: 0.85rem;">
         </div>
 
-        <div style="flex: 1.2; min-width: 160px;">
+        <div style="flex: 1.2; min-width: 150px;">
             <label for="provider_id" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">شركة الطيران:</label>
             <select id="provider_id" name="provider_id" class="form-control" style="padding: 6px 10px; font-size: 0.85rem;">
                 <option value="all">كافة شركات الطيران</option>
@@ -62,16 +65,39 @@
             </select>
         </div>
 
-        <div style="display: flex; gap: 6px;">
-            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 14px;">
-                <i class="fa-solid fa-magnifying-glass"></i> بحث
+        <!-- محدد نطاق التواريخ لتوليد وتصدير التقارير (Date-Range Selector - US-06) -->
+        <div style="flex: 1; min-width: 130px;">
+            <label for="start_date" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">من تاريخ:</label>
+            <input type="date" id="start_date" name="start_date" class="form-control" value="<%= startDate || '' %>" style="padding: 6px 8px; font-size: 0.85rem;">
+        </div>
+
+        <div style="flex: 1; min-width: 130px;">
+            <label for="end_date" style="font-size: 0.8rem; font-weight: bold; color: #4b5563; display: block; margin-bottom: 4px;">إلى تاريخ:</label>
+            <input type="date" id="end_date" name="end_date" class="form-control" value="<%= endDate || '' %>" style="padding: 6px 8px; font-size: 0.85rem;">
+        </div>
+
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 12px;">
+                <i class="fa-solid fa-magnifying-glass"></i> فلترة
             </button>
-            <a href="/admin/bookings" class="btn btn-secondary btn-sm" style="padding: 7px 12px;">
+            <button type="button" class="btn btn-sm" style="background: #15803d; color: white; padding: 7px 12px;" onclick="exportFilteredCsv()" title="تنزيل النتائج الحالية المفلترة كملف CSV">
+                <i class="fa-solid fa-file-arrow-down"></i> تصدير CSV
+            </button>
+            <a href="/admin/bookings" class="btn btn-secondary btn-sm" style="padding: 7px 10px;">
                 إعادة ضبط
             </a>
         </div>
     </form>
 </div>
+
+<script>
+    function exportFilteredCsv() {
+        const form = document.getElementById('bookingsFilterForm');
+        const formData = new FormData(form);
+        const params = new URLSearchParams(formData).toString();
+        window.location.href = '/admin/bookings/export-csv?' + params;
+    }
+</script>
 
 <div class="table-wrapper">
     <table class="table">

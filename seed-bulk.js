@@ -130,8 +130,8 @@ async function seedBulkData() {
     // قائمة مسارات الطيران الواقعية مع الأسعار الشفافة
     const flightTemplates = [
         // 1. طرابلس (MJI) <-> القاهرة (CAI)
-        { prov: '8U', ac: '5A-ONA', num: '8U-202', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 420.00, biz: 820.00, daysOffset: -2, time: '08:00', dur: 3 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-204', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 390.00, biz: 790.00, daysOffset: -1, time: '14:30', dur: 3 },
+        { prov: '8U', ac: '5A-ONA', num: '8U-202', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 420.00, biz: 820.00, daysOffset: 1, time: '08:00', dur: 3 },
+        { prov: '8U', ac: '5A-ONB', num: '8U-204', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 390.00, biz: 790.00, daysOffset: 2, time: '14:30', dur: 3 },
         { prov: 'LN', ac: '5A-LAA', num: 'LN-202', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 350.00, biz: 720.00, daysOffset: 0, time: '10:15', dur: 3 }, // الأرخص اليوم
         { prov: '8U', ac: '5A-ONA', num: '8U-206', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 370.00, biz: 750.00, daysOffset: 1, time: '09:00', dur: 3 },
         { prov: 'YL', ac: '5A-WLA', num: 'YL-204', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 440.00, biz: 860.00, daysOffset: 2, time: '16:00', dur: 3 },
@@ -144,8 +144,8 @@ async function seedBulkData() {
         { prov: '8U', ac: '5A-ONE', num: '8U-207', from: 'مطار القاهرة الدولي (CAI)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 410.00, biz: 810.00, daysOffset: 7, time: '17:00', dur: 3 },
 
         // 2. طرابلس (MJI) <-> تونس قرطاج (TUN)
-        { prov: 'YL', ac: '5A-WLA', num: 'YL-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 280.00, biz: 520.00, daysOffset: -1, time: '09:00', dur: 1 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 240.00, biz: 480.00, daysOffset: 0, time: '11:00', dur: 1 }, // الأرخص اليوم
+        { prov: 'YL', ac: '5A-WLA', num: 'YL-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 280.00, biz: 520.00, daysOffset: 1, time: '09:00', dur: 1 },
+        { prov: '8U', ac: '5A-ONB', num: '8U-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 240.00, biz: 480.00, daysOffset: 2, time: '11:00', dur: 1 }, // الأرخص اليوم
         { prov: 'LN', ac: '5A-CRJ', num: 'LN-104', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 260.00, biz: 500.00, daysOffset: 1, time: '15:00', dur: 1 },
         { prov: 'UZ', ac: '5A-BQA', num: 'UZ-106', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 290.00, biz: 550.00, daysOffset: 2, time: '18:30', dur: 1 },
         { prov: 'YL', ac: '5A-WLB', num: 'YL-108', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 270.00, biz: 510.00, daysOffset: 3, time: '08:30', dur: 1 },
@@ -155,7 +155,7 @@ async function seedBulkData() {
         { prov: 'LN', ac: '5A-CRJ', num: 'LN-105', from: 'مطار تونس قرطاج الدولي (TUN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 260.00, biz: 500.00, daysOffset: 5, time: '18:00', dur: 1 },
 
         // 3. طرابلس (MJI) <-> إسطنبول (IST)
-        { prov: '8U', ac: '5A-ONR', num: '8U-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 650.00, biz: 1350.00, daysOffset: -2, time: '10:00', dur: 4 },
+        { prov: '8U', ac: '5A-ONR', num: '8U-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 650.00, biz: 1350.00, daysOffset: 1, time: '10:00', dur: 4 },
         { prov: 'NB', ac: '5A-BRC', num: 'NB-504', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 590.00, biz: 1250.00, daysOffset: 0, time: '12:00', dur: 4 },
         { prov: 'LN', ac: '5A-LAR', num: 'LN-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 580.00, biz: 1200.00, daysOffset: 1, time: '09:30', dur: 4 }, // الأرخص
         { prov: '8U', ac: '5A-ONE', num: '8U-506', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 680.00, biz: 1400.00, daysOffset: 3, time: '14:00', dur: 4 },
@@ -175,7 +175,7 @@ async function seedBulkData() {
         { prov: 'LN', ac: '5A-LAR', num: 'LN-709', from: 'مطار دبي الدولي (DXB)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 680.00, biz: 1380.00, daysOffset: 8, time: '16:30', dur: 5 },
 
         // 5. طرابلس (MJI) <-> بنغازي بنينا (BEN) - رحلات داخلية مكثفة
-        { prov: '8U', ac: '5A-ONA', num: '8U-010', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: -1, time: '07:30', dur: 1 },
+        { prov: '8U', ac: '5A-ONA', num: '8U-010', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: 1, time: '07:30', dur: 1 },
         { prov: 'NB', ac: '5A-BRA', num: 'NB-012', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 160.00, biz: 350.00, daysOffset: 0, time: '09:00', dur: 1 }, // الأرخص
         { prov: 'LN', ac: '5A-LAA', num: 'LN-014', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: 0, time: '14:00', dur: 1 },
         { prov: 'UZ', ac: '5A-BQA', num: 'UZ-016', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 190.00, biz: 400.00, daysOffset: 1, time: '10:30', dur: 1 },

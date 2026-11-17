@@ -80,12 +80,14 @@ const AdminController = {
   // 3. سجل تذاكر الطيران والنزاعات الشامل مع الفلترة والبحث المتقدم
   async showBookings(req, res) {
     try {
-      const { status, search, provider_id } = req.query;
+      const { status, search, provider_id, start_date, end_date } = req.query;
 
       const filters = {
         status: status || '',
         search: search || '',
-        provider_id: provider_id || 'all'
+        provider_id: provider_id || 'all',
+        start_date: start_date || '',
+        end_date: end_date || ''
       };
 
       const [bookings, allCount, providers] = await Promise.all([
@@ -100,6 +102,8 @@ const AdminController = {
         selectedStatus: status || '',
         search: search || '',
         selectedProviderId: provider_id || '',
+        startDate: start_date || '',
+        endDate: end_date || '',
         providers,
         title: 'سجل تذاكر الطيران وإدارة النزاعات'
       });
@@ -108,6 +112,81 @@ const AdminController = {
       res.status(500).render('error', {
         message: 'خطأ في جلب سجل تذاكر الطيران.'
       });
+    }
+  },
+
+  // تصدير كشف الحجوزات كتقرير بصيغة CSV لمدير النظام (US-06)
+  async exportBookingsCsv(req, res) {
+    try {
+      const { status, search, provider_id, start_date, end_date } = req.query;
+
+      const filters = {
+        status: status || '',
+        search: search || '',
+        provider_id: provider_id || 'all',
+        start_date: start_date || '',
+        end_date: end_date || ''
+      };
+
+      const bookings = await BookingModel.getAllBookings(filters);
+
+      // أعمدة التقرير باللغة العربية
+      const headers = [
+        'رقم الحجز (PNR)',
+        'اسم المسافر',
+        'البريد الإلكتروني',
+        'الهاتف',
+        'شركة الطيران',
+        'رقم الرحلة',
+        'مطار الإقلاع',
+        'مطار الوصول',
+        'نوع الرحلة',
+        'الدرجة',
+        'عدد المقاعد',
+        'السعر الإجمالي (د.ل)',
+        'حالة الحجز',
+        'تاريخ وتوقيت الحجز'
+      ];
+
+      const escapeCsv = (str) => {
+        if (str === null || str === undefined) return '""';
+        const stringified = String(str).replace(/"/g, '""');
+        return `"${stringified}"`;
+      };
+
+      const rows = bookings.map(b => [
+        escapeCsv(b.booking_reference),
+        escapeCsv(b.client_name),
+        escapeCsv(b.client_email),
+        escapeCsv(b.client_phone || '-'),
+        escapeCsv(b.company_name),
+        escapeCsv(b.flight_number),
+        escapeCsv(b.origin_airport),
+        escapeCsv(b.destination_airport),
+        escapeCsv(b.trip_type === 'round_trip' ? 'ذهاب وعودة' : 'ذهاب فقط'),
+        escapeCsv(b.ticket_class === 'business' ? 'رجال أعمال' : 'سياحية'),
+        escapeCsv(b.seats_count),
+        escapeCsv(b.total_price),
+        escapeCsv(
+          b.status === 'confirmed' ? 'مؤكد' :
+          b.status === 'cancelled' ? 'ملغي' :
+          b.status === 'disputed' ? 'قيد النزاع' :
+          b.status === 'resolved' ? 'تم الحل' : b.status
+        ),
+        escapeCsv(new Date(b.booking_date).toISOString().replace('T', ' ').slice(0, 19))
+      ].join(','));
+
+      // إضافة علامة \uFEFF (UTF-8 BOM) لضمان قراءة اللغة العربية بشكل سليم في Microsoft Excel
+      const csvContent = '\uFEFF' + [headers.map(h => `"${h}"`).join(','), ...rows].join('\r\n');
+      const filename = `roya_bookings_report_${new Date().toISOString().slice(0, 10)}.csv`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      return res.status(200).send(csvContent);
+    } catch (err) {
+      console.error('Export CSV error:', err);
+      req.session.errorMsg = 'تعذر تصدير تقرير الحجوزات كملف CSV.';
+      res.redirect('/admin/bookings');
     }
   },
 

@@ -80,6 +80,73 @@
             </div>
         </div>
 
+        <!-- صندوق إشعارات تأكيد الحجز الفورية (Email & SMS Dispatch - US-07 / Step 8) -->
+        <% if (typeof notification !== 'undefined' && notification) { %>
+            <div style="background: #f0fdf4; border: 1px solid #86efac; border-radius: 4px; padding: 14px 16px; text-align: right; margin-bottom: 20px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; border-bottom: 1px solid #bbf7d0; padding-bottom: 8px; flex-wrap: wrap; gap: 8px;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <span style="background: #22c55e; color: white; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.75rem;">
+                            <i class="fa-solid fa-check"></i>
+                        </span>
+                        <strong style="color: #14532d; font-size: 0.95rem;">تم إرسال إشعارات تأكيد الحجز والتذكرة فورياً (US-07)</strong>
+                    </div>
+                    <span style="font-size: 0.75rem; color: #166534; background: #dcfce7; padding: 2px 8px; border-radius: 12px; border: 1px solid #86efac;">
+                        <i class="fa-solid fa-clock"></i> <%= notification.sentAt %>
+                    </span>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin-bottom: 10px; font-size: 0.85rem;">
+                    <div style="background: white; border: 1px solid #bbf7d0; border-radius: 4px; padding: 8px 10px;">
+                        <div style="color: #15803d; font-weight: bold; margin-bottom: 3px;">
+                            <i class="fa-solid fa-envelope"></i> البريد الإلكتروني (E-Ticket Itinerary):
+                        </div>
+                        <div style="color: #334155; font-size: 0.82rem; word-break: break-all;">
+                            تم إرسال التذكرة الإلكترونية إلى: <strong><%= notification.email.to %></strong>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border: 1px solid #bbf7d0; border-radius: 4px; padding: 8px 10px;">
+                        <div style="color: #15803d; font-weight: bold; margin-bottom: 3px;">
+                            <i class="fa-solid fa-comment-sms"></i> رسالة نصية قصيرة (SMS Alert):
+                        </div>
+                        <div style="color: #334155; font-size: 0.82rem;">
+                            تم إرسال رمز PNR وموعد الإقلاع إلى: <strong><%= notification.sms.to %></strong>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- زر تفاعلي لعرض نص الرسائل المرسلة للمسافر -->
+                <div style="text-align: center;">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="toggleNotificationPreview()" style="font-size: 0.8rem; padding: 4px 12px;">
+                        <i class="fa-solid fa-eye"></i> معاينة نص رسائل التأكيد المرسلة
+                    </button>
+                </div>
+
+                <div id="notificationPreviewContent" style="display: none; margin-top: 10px; background: white; border: 1px dashed #86efac; border-radius: 4px; padding: 12px; font-size: 0.82rem; text-align: right;">
+                    <div style="margin-bottom: 10px;">
+                        <strong style="color: #1e40af; display: block; margin-bottom: 4px;">📱 نص رسالة الـ SMS الموجهة لهاتف المسافر:</strong>
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px; color: #1e293b; font-family: monospace;">
+                            <%= notification.sms.text %>
+                        </div>
+                    </div>
+
+                    <div>
+                        <strong style="color: #1e40af; display: block; margin-bottom: 4px;">📧 عنوان رسالة البريد الإلكتروني:</strong>
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 8px; color: #1e293b;">
+                            <%= notification.email.subject %>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <script>
+                function toggleNotificationPreview() {
+                    const el = document.getElementById('notificationPreviewContent');
+                    el.style.display = (el.style.display === 'none' || !el.style.display) ? 'block' : 'none';
+                }
+            </script>
+        <% } %>
+
         <div style="display: flex; gap: 10px; justify-content: center;">
             <a href="/my-bookings" class="btn btn-primary">عرض تذاكري وحجوزاتي</a>
             <a href="/" class="btn btn-secondary">العودة للرئيسية</a>

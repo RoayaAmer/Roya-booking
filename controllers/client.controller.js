@@ -5,6 +5,7 @@ const ProviderModel = require('../models/provider.model');
 const FlightModel = require('../models/flight.model');
 const BookingModel = require('../models/booking.model');
 const PassengerModel = require('../models/passenger.model');
+const NotificationService = require('../services/notification.service');
 
 // دالة مساعدة لتوليد مصفوفة أسعار نافذة الـ 7 أيام (+/- 3 أيام) ومطابقة اليوم الأرخص سعراً
 function buildPriceMatrix(targetDateStr, flights) {
@@ -65,13 +66,21 @@ function buildPriceMatrix(targetDateStr, flights) {
       }
     }
 
+    const todayZero = new Date();
+    todayZero.setHours(0, 0, 0, 0);
+    const curZero = new Date(cur);
+    curZero.setHours(0, 0, 0, 0);
+    const isPast = curZero < todayZero;
+
     days.push({
       date: dateStr,
       dayName: arabicDays[cur.getDay()],
       formattedDate: `${cur.getDate()} ${arabicMonths[cur.getMonth()]}`,
       lowestPrice: lowest !== null ? lowest.toFixed(2) : null,
       flightsCount: matchingFlights.length,
+      hasFlights: matchingFlights.length > 0,
       isSearchedDate: dateStr === targetDateOnly,
+      isPast,
       isCheapest: false
     });
   }
@@ -204,6 +213,13 @@ const ClientController = {
         });
       }
 
+      // منع فتح صفحة الحجز لرحلة أقلعت بالفعل أو مضى موعدها
+      if (new Date(flight.departure_time) <= new Date()) {
+        return res.render('error', {
+          message: 'عذراً، هذه الرحلة الجوية قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد، ولا يمكن حجز مقاعد عليها.'
+        });
+      }
+
       if (flight.economy_available_seats <= 0 && flight.business_available_seats <= 0) {
         return res.render('error', {
           message: 'عذراً، اكتملت جميع مقاعد رحلة الذهاب بالكامل لكافة الدرجات.'
@@ -213,6 +229,11 @@ const ClientController = {
       let returnFlight = null;
       if (returnId) {
         returnFlight = await FlightModel.findById(returnId);
+        if (returnFlight && new Date(returnFlight.departure_time) <= new Date()) {
+          return res.render('error', {
+            message: 'عذراً، رحلة العودة المختارة قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد.'
+          });
+        }
       }
 
       res.render('client/book', {
@@ -261,12 +282,24 @@ const ClientController = {
         });
       }
 
+      // التحقق الصارم من أن موعد الإقلاع في المستقبل ولم يمضِ بعد
+      if (new Date(flight.departure_time) <= new Date()) {
+        return res.render('error', {
+          message: 'لا يمكن حجز التذكرة: الرحلة الجوية قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد.'
+        });
+      }
+
       let returnFlight = null;
       if (returnFlightId) {
         returnFlight = await FlightModel.findById(returnFlightId);
         if (!returnFlight) {
           return res.render('error', {
             message: 'رحلة العودة غير متاحة للحجز حالياً.'
+          });
+        }
+        if (new Date(returnFlight.departure_time) <= new Date()) {
+          return res.render('error', {
+            message: 'لا يمكن حجز التذكرة: رحلة العودة المختارة قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد.'
           });
         }
       }
@@ -363,6 +396,20 @@ const ClientController = {
         }
       }
 
+      // إرسال وتوثيق إشعار التأكيد الفوري عبر البريد والرسائل القصيرة (US-07 / Step 8)
+      const notification = await NotificationService.sendBookingConfirmation({
+        bookingReference: pnrReference,
+        clientName: passengerName,
+        clientEmail: req.session.user.email,
+        clientPhone: passengerPhone,
+        flight,
+        returnFlight,
+        tripType,
+        ticketClass,
+        seats: seatsRequested,
+        totalPrice
+      });
+
       res.render('client/success', {
         bookingReference: pnrReference,
         flight,
@@ -372,7 +419,9 @@ const ClientController = {
         seats: seatsRequested,
         passengerName,
         passportNumber,
+        passengerPhone,
         totalPrice,
+        notification,
         title: 'تم إصدار التذكرة وتأكيد الحجز'
       });
     } catch (err) {
@@ -411,6 +460,16 @@ const ClientController = {
 
       if (booking.status === 'cancelled') {
         req.session.errorMsg = 'هذه التذكرة ملغاة بالفعل مسبقاً.';
+        return res.redirect('/my-bookings');
+      }
+
+      // التحقق الصارم من شرط الـ 24 ساعة قبل موعد إقلاع الرحلة (US-05)
+      const departureTime = new Date(booking.departure_time);
+      const currentTime = new Date();
+      const hoursRemaining = (departureTime.getTime() - currentTime.getTime()) / (1000 * 60 * 60);
+
+      if (hoursRemaining < 24) {
+        req.session.errorMsg = 'لا يمكن إلغاء التذكرة: تنص سياسة الطيران وشروط الحجز على أن الإلغاء مسموح به فقط قبل 24 ساعة على الأقل من موعد إقلاع الرحلة الجوية.';
         return res.redirect('/my-bookings');
       }
 

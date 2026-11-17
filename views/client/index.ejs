@@ -34,16 +34,20 @@
             <input type="text" id="destination" name="destination" class="form-control" placeholder="مدينة / مطار الوجهة" value="<%= search.destination || '' %>">
         </div>
 
-        <!-- روزنامة تاريخ الذهاب -->
+        <!-- روزنامة تاريخ الذهاب (مع منع اختيار تواريخ ماضية) -->
         <div class="search-field-item">
             <label for="departure_date">تاريخ الذهاب:</label>
-            <input type="date" id="departure_date" name="departure_date" class="form-control" value="<%= search.departure_date || '' %>">
+            <input type="date" id="departure_date" name="departure_date" class="form-control" 
+                   min="<%= new Date().toISOString().split('T')[0] %>" 
+                   value="<%= search.departure_date || '' %>">
         </div>
 
         <!-- روزنامة تاريخ العودة -->
         <div class="search-field-item" id="returnDateField" style="<%= search.trip_type === 'round_trip' ? 'display: flex;' : 'display: none;' %>">
             <label for="return_date">تاريخ العودة:</label>
-            <input type="date" id="return_date" name="return_date" class="form-control" value="<%= search.return_date || '' %>">
+            <input type="date" id="return_date" name="return_date" class="form-control" 
+                   min="<%= new Date().toISOString().split('T')[0] %>" 
+                   value="<%= search.return_date || '' %>">
         </div>
 
         <!-- شركة الطيران -->
@@ -101,16 +105,21 @@
         <!-- شريط الأيام الأفقي السبعة -->
         <div class="matrix-bar">
             <% priceMatrix.days.forEach(function(day) { %>
-                <div class="matrix-day-card <%= day.isCheapest ? 'cheapest' : '' %> <%= day.isSearchedDate ? 'active' : '' %> <%= !day.hasFlights ? 'no-flights' : '' %>"
+                <div class="matrix-day-card <%= day.isPast ? 'no-flights' : (day.isCheapest ? 'cheapest' : '') %> <%= day.isSearchedDate ? 'active' : '' %> <%= !day.hasFlights && !day.isPast ? 'no-flights' : '' %>"
                      id="matrix-card-<%= day.date %>"
                      data-date="<%= day.date %>"
-                     onclick="filterByMatrixDate('<%= day.date %>')">
+                     onclick="filterByMatrixDate('<%= day.date %>')"
+                     style="<%= day.isPast ? 'opacity: 0.55; cursor: not-allowed; background: #f8fafc;' : 'cursor: pointer;' %>">
                     <div>
                         <div class="matrix-day-name"><%= day.dayName %></div>
                         <div class="matrix-date-text"><%= day.formattedDate %></div>
                     </div>
                     <div>
-                        <% if (day.lowestPrice) { %>
+                        <% if (day.isPast) { %>
+                            <div class="matrix-no-flights-text" style="color: #94a3b8; font-size: 0.75rem;">
+                                <i class="fa-solid fa-clock-rotate-left"></i> مضت
+                            </div>
+                        <% } else if (day.lowestPrice) { %>
                             <div class="matrix-price-val">من <%= day.lowestPrice %> <small style="font-size: 0.7rem;">د.ل</small></div>
                             <% if (day.isCheapest) { %>
                                 <span class="matrix-cheapest-pill"><i class="fa-solid fa-star"></i> الأرخص</span>
@@ -170,6 +179,31 @@
     <button type="button" class="btn btn-secondary btn-sm" onclick="filterByMatrixDate('all')">عرض رحلات الأيام الأخرى في شريط الأسعار أعلاه</button>
 </div>
 
+<!-- شريط خيارات الترتيب ومؤشر الرحلة الأرخص في الحاوية (Flight Sorting Toolbar) -->
+<div class="sort-toolbar-card" id="flightSortToolbar">
+    <div class="sort-toolbar-group">
+        <span class="sort-toolbar-title">
+            <i class="fa-solid fa-arrow-down-short-wide" style="color: #2563eb;"></i>
+            ترتيب الرحلات:
+        </span>
+        <div class="sort-pills">
+            <button type="button" class="sort-pill active" id="btnSortPriceAsc" onclick="sortFlightsBy('price-asc', this)">
+                <i class="fa-solid fa-arrow-up-1-9"></i> الأرخص سعراً (تصاعدي)
+            </button>
+            <button type="button" class="sort-pill" id="btnSortPriceDesc" onclick="sortFlightsBy('price-desc', this)">
+                <i class="fa-solid fa-arrow-down-9-1"></i> الأعلى سعراً (تنازلي)
+            </button>
+            <button type="button" class="sort-pill" id="btnSortTimeAsc" onclick="sortFlightsBy('time-asc', this)">
+                <i class="fa-solid fa-clock"></i> حسب موعد الإقلاع
+            </button>
+        </div>
+    </div>
+    <div class="sort-cheapest-note">
+        <span class="green-indicator-box"></span>
+        <span>الرحلة المحددة بـ <strong>الإطار الأخضر</strong> هي <strong>الخيار الأرخص سعراً</strong></span>
+    </div>
+</div>
+
 <% if (isRoundTrip) { %>
     <!-- ============================================================== -->
     <!-- نمط عرض رحلات الذهاب والعودة كمسارين منفصلين ومستقلين -->
@@ -195,8 +229,17 @@
             <% } else { %>
                 <div class="trips-grid">
                     <% outboundFlights.forEach(function(f, idx) { %>
-                        <% const fDateStr = new Date(f.departure_time).toISOString().split('T')[0]; %>
-                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>" data-flight-date="<%= fDateStr %>">
+                        <% 
+                            const fD = new Date(f.departure_time);
+                            const fy = fD.getFullYear();
+                            const fm = String(fD.getMonth() + 1).padStart(2, '0');
+                            const fd = String(fD.getDate()).padStart(2, '0');
+                            const fDateStr = `${fy}-${fm}-${fd}`;
+                        %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>" 
+                             data-flight-date="<%= fDateStr %>"
+                             data-price="<%= f.total_final_price || f.economy_price %>"
+                             data-time="<%= new Date(f.departure_time).getTime() %>">
                             <div>
                                 <div class="trip-header">
                                     <div class="flight-badges">
@@ -309,8 +352,17 @@
             <% } else { %>
                 <div class="trips-grid">
                     <% returnFlights.forEach(function(f, idx) { %>
-                        <% const fDateStr = new Date(f.departure_time).toISOString().split('T')[0]; %>
-                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>" data-flight-date="<%= fDateStr %>">
+                        <% 
+                            const fD = new Date(f.departure_time);
+                            const fy = fD.getFullYear();
+                            const fm = String(fD.getMonth() + 1).padStart(2, '0');
+                            const fd = String(fD.getDate()).padStart(2, '0');
+                            const fDateStr = `${fy}-${fm}-${fd}`;
+                        %>
+                        <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>" 
+                             data-flight-date="<%= fDateStr %>"
+                             data-price="<%= f.total_final_price || f.economy_price %>"
+                             data-time="<%= new Date(f.departure_time).getTime() %>">
                             <div>
                                 <div class="trip-header">
                                     <div class="flight-badges">
@@ -436,8 +488,17 @@
     <% } else { %>
         <div class="trips-grid" id="flightsGrid">
             <% flights.forEach(function(flight) { %>
-                <% const fDateStr = new Date(flight.departure_time).toISOString().split('T')[0]; %>
-                <div class="trip-card" data-flight-date="<%= fDateStr %>">
+                <% 
+                    const fD = new Date(flight.departure_time);
+                    const fy = fD.getFullYear();
+                    const fm = String(fD.getMonth() + 1).padStart(2, '0');
+                    const fd = String(fD.getDate()).padStart(2, '0');
+                    const fDateStr = `${fy}-${fm}-${fd}`;
+                %>
+                <div class="trip-card" 
+                     data-flight-date="<%= fDateStr %>"
+                     data-price="<%= flight.total_final_price || flight.economy_price %>"
+                     data-time="<%= new Date(flight.departure_time).getTime() %>">
                     <div>
                         <div class="trip-header">
                             <div class="flight-badges">
@@ -591,7 +652,8 @@
         let visibleCount = 0;
 
         cards.forEach(card => {
-            if (targetDate === 'all' || card.dataset.flightDate === targetDate) {
+            const flightDate = card.getAttribute('data-flight-date');
+            if (targetDate === 'all' || flightDate === targetDate) {
                 card.style.display = 'flex';
                 visibleCount++;
             } else {
@@ -620,6 +682,87 @@
 
         const countHeader = document.getElementById('flightResultsCount');
         if (countHeader) countHeader.innerText = `المتاح: ${visibleCount} رحلة`;
+
+        // تحديث تمييز الرحلة الأرخص بالإطار الأخضر بعد الفلترة
+        updateCheapestFlightHighlight();
+    }
+
+    // ==============================================================
+    // تمييز الرحلة الأرخص سعراً بالإطار الأخضر في حاوية الرحلات
+    // ==============================================================
+    function updateCheapestFlightHighlight() {
+        const grids = document.querySelectorAll('.trips-grid');
+
+        grids.forEach(grid => {
+            const allCards = Array.from(grid.querySelectorAll('.trip-card'));
+            const visibleCards = allCards.filter(c => c.style.display !== 'none');
+
+            // إزالة تمييز الإطار الأخضر السابق من كافة البطاقات
+            allCards.forEach(c => {
+                c.classList.remove('cheapest-card');
+            });
+
+            if (visibleCards.length === 0) return;
+
+            // تحديد أقل سعر بين الرحلات المعروضة حالياً
+            let minPrice = Infinity;
+            visibleCards.forEach(c => {
+                const p = parseFloat(c.getAttribute('data-price')) || Infinity;
+                if (p < minPrice) minPrice = p;
+            });
+
+            if (minPrice === Infinity) return;
+
+            // إحاطة البطاقة/البطاقات ذات السعر الأقل بالإطار الأخضر فقط
+            visibleCards.forEach(c => {
+                const p = parseFloat(c.getAttribute('data-price')) || Infinity;
+                if (Math.abs(p - minPrice) < 0.01) {
+                    c.classList.add('cheapest-card');
+                }
+            });
+        });
+    }
+
+    // ==============================================================
+    // ترتيب الرحلات الجوية في الحاوية (Ordering By Price / Time)
+    // ==============================================================
+    function sortFlightsBy(order, btnEl) {
+        // تحديث مظهر أزرار الفرز
+        document.querySelectorAll('.sort-pill').forEach(b => b.classList.remove('active'));
+        if (btnEl) {
+            btnEl.classList.add('active');
+        } else if (order === 'price-asc') {
+            const defBtn = document.getElementById('btnSortPriceAsc');
+            if (defBtn) defBtn.classList.add('active');
+        }
+
+        const grids = document.querySelectorAll('.trips-grid');
+
+        grids.forEach(grid => {
+            const cards = Array.from(grid.querySelectorAll('.trip-card'));
+
+            cards.sort((a, b) => {
+                if (order === 'price-asc') {
+                    const pa = parseFloat(a.getAttribute('data-price')) || 0;
+                    const pb = parseFloat(b.getAttribute('data-price')) || 0;
+                    return pa - pb;
+                } else if (order === 'price-desc') {
+                    const pa = parseFloat(a.getAttribute('data-price')) || 0;
+                    const pb = parseFloat(b.getAttribute('data-price')) || 0;
+                    return pb - pa;
+                } else if (order === 'time-asc') {
+                    const ta = parseInt(a.getAttribute('data-time')) || 0;
+                    const tb = parseInt(b.getAttribute('data-time')) || 0;
+                    return ta - tb;
+                }
+                return 0;
+            });
+
+            cards.forEach(card => grid.appendChild(card));
+        });
+
+        // تحديث الإطار الأخضر للأرخص بعد إعادة الترتيب
+        updateCheapestFlightHighlight();
     }
 
     // ==============================================================
@@ -758,6 +901,10 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         onFlightSelectionChange();
+        <% if (typeof search !== 'undefined' && search && search.departure_date) { %>
+            filterByMatrixDate('<%= search.departure_date %>');
+        <% } %>
+        sortFlightsBy('price-asc', document.getElementById('btnSortPriceAsc'));
     });
 </script>
 

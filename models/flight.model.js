@@ -22,7 +22,7 @@ const FlightModel = {
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
-      WHERE f.status = 'active'
+      WHERE f.status = 'active' AND f.departure_time >= NOW()
     `;
     const params = [];
 

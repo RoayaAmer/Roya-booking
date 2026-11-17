@@ -61,10 +61,18 @@ const BookingModel = {
     return result.rows;
   },
 
-  // جلب حجز معين لمسافر للتحقق قبل الإلغاء
+  // جلب حجز معين لمسافر للتحقق قبل الإلغاء مع موعد إقلاع الرحلة (لفحص شرط الـ 24 ساعة)
   async findByIdAndClient(bookingId, clientId) {
     const result = await db.query(
-      'SELECT * FROM bookings WHERE id = $1 AND client_id = $2',
+      `
+      SELECT b.*, 
+             f.departure_time, f.flight_number, f.origin_airport, f.destination_airport,
+             rf.departure_time AS return_departure_time
+      FROM bookings b
+      JOIN flights f ON b.flight_id = f.id
+      LEFT JOIN flights rf ON b.return_flight_id = rf.id
+      WHERE b.id = $1 AND b.client_id = $2
+      `,
       [bookingId, clientId]
     );
     return result.rows[0] || null;
@@ -146,6 +154,17 @@ const BookingModel = {
       if (filters.provider_id && filters.provider_id !== 'all' && String(filters.provider_id).trim() !== '') {
         params.push(parseInt(filters.provider_id));
         query += ` AND (f.provider_id = $${params.length} OR rf.provider_id = $${params.length})`;
+      }
+
+      // فلترة تقارير الحجوزات بنطاق التواريخ (Date Range) لخدمة تصدير CSV (US-06)
+      if (filters.start_date && filters.start_date.trim() !== '') {
+        params.push(filters.start_date.trim());
+        query += ` AND DATE(b.booking_date) >= $${params.length}`;
+      }
+
+      if (filters.end_date && filters.end_date.trim() !== '') {
+        params.push(filters.end_date.trim());
+        query += ` AND DATE(b.booking_date) <= $${params.length}`;
       }
     }
 

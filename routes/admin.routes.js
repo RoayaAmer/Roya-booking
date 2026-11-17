@@ -16,7 +16,8 @@ router.get('/', AdminController.showDashboard);
 router.get('/flights', AdminController.showFlights);
 router.post('/flights/toggle-status/:id', AdminController.toggleFlightStatus);
 
-// سجل تذاكر الطيران وإدارة النزاعات
+// سجل تذاكر الطيران وإدارة النزاعات وتصدير التقارير (US-06)
+router.get('/bookings/export-csv', AdminController.exportBookingsCsv);
 router.get('/bookings', AdminController.showBookings);
 router.post('/bookings/update-status/:id', AdminController.updateBookingStatus);
 
