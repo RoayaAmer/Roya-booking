@@ -1,11 +1,13 @@
 // controllers/client.controller.js
 // التحكم في تصفح وبحث وحجز وإلغاء رحلات الطيران للعملاء مع دعم المقارنة المرنة والشفافية السعرية
+// ونظام حماية مخاطر التأشيرات وجواز السفر وخريطة العالم التفاعلية
 
 const ProviderModel = require('../models/provider.model');
 const FlightModel = require('../models/flight.model');
 const BookingModel = require('../models/booking.model');
 const PassengerModel = require('../models/passenger.model');
 const NotificationService = require('../services/notification.service');
+const { evaluateCompliance } = require('../services/visaGuard');
 
 // دالة مساعدة لتوليد مصفوفة أسعار نافذة الـ 7 أيام (+/- 3 أيام) ومطابقة اليوم الأرخص سعراً
 function buildPriceMatrix(targetDateStr, flights) {
@@ -105,7 +107,7 @@ function buildPriceMatrix(targetDateStr, flights) {
 }
 
 const ClientController = {
-  // الصفحة الرئيسية: تصفح وبحث رحلات الطيران مع المقارنة المرنة والشفافية السعرية
+  // الصفحة الرئيسية: تصفح وبحث رحلات الطيران مع المقارنة المرنة والشفافية السعرية ومخاطر التأشيرات
   async showHomePage(req, res) {
     if (req.session.user) {
       if (req.session.user.role === 'provider') return res.redirect('/provider');
@@ -119,26 +121,48 @@ const ClientController = {
         trip_type,
         departure_date,
         return_date,
-        provider_id
+        provider_id,
+        passport_country,
+        passport_expiry,
+        exemptions
       } = req.query;
+
+      // تحديد بيانات جواز السفر (الافتراضي للمسافر المسجل أو LY)
+      const userPassportCountry = (passport_country || req.session.user?.passport_country || 'LY').trim().toUpperCase();
+      let userPassportExpiry = passport_expiry || '';
+      if (!userPassportExpiry && req.session.user?.passport_expiry) {
+        userPassportExpiry = new Date(req.session.user.passport_expiry).toISOString().split('T')[0];
+      }
+
+      // تجهيز الإعفاءات
+      let heldExemptions = [];
+      if (exemptions) {
+        heldExemptions = Array.isArray(exemptions) ? exemptions : [exemptions];
+      }
 
       const isRoundTrip = trip_type === 'round_trip';
       const providers = await ProviderModel.getActiveProviders();
 
       if (isRoundTrip) {
-        // رحلات الذهاب ورحلات العودة بنافذة مرنة
+        // رحلات الذهاب ورحلات العودة بنافذة مرنة وتقييم مخاطر التأشيرة
         const [outboundFlights, returnFlights] = await Promise.all([
           FlightModel.searchFlights({
             origin,
             destination,
             date: departure_date,
-            provider_id
+            provider_id,
+            passport_country: userPassportCountry,
+            passport_expiry: userPassportExpiry,
+            held_exemptions: heldExemptions
           }),
           FlightModel.searchFlights({
             origin: destination,
             destination: origin,
             date: return_date,
-            provider_id
+            provider_id,
+            passport_country: userPassportCountry,
+            passport_expiry: userPassportExpiry,
+            held_exemptions: heldExemptions
           })
         ]);
 
@@ -159,8 +183,14 @@ const ClientController = {
             trip_type: 'round_trip',
             departure_date,
             return_date,
-            provider_id
+            provider_id,
+            passport_country: userPassportCountry,
+            passport_expiry: userPassportExpiry,
+            exemptions: heldExemptions
           },
+          passport_country: userPassportCountry,
+          passport_expiry: userPassportExpiry,
+          held_exemptions: heldExemptions,
           title: 'رحلات الذهاب والعودة المتاحة'
         });
       } else {
@@ -169,7 +199,10 @@ const ClientController = {
           origin,
           destination,
           date: departure_date,
-          provider_id
+          provider_id,
+          passport_country: userPassportCountry,
+          passport_expiry: userPassportExpiry,
+          held_exemptions: heldExemptions
         });
 
         const priceMatrix = buildPriceMatrix(departure_date, flights);
@@ -187,8 +220,14 @@ const ClientController = {
             trip_type: trip_type || 'one_way',
             departure_date,
             return_date,
-            provider_id
+            provider_id,
+            passport_country: userPassportCountry,
+            passport_expiry: userPassportExpiry,
+            exemptions: heldExemptions
           },
+          passport_country: userPassportCountry,
+          passport_expiry: userPassportExpiry,
+          held_exemptions: heldExemptions,
           title: 'رحلات الطيران المتاحة'
         });
       }
@@ -200,13 +239,52 @@ const ClientController = {
     }
   },
 
+  // واجهة برمجية لاستكشاف الميزانية الصادقة على خريطة العالم (GET /api/map/explore)
+  async getExploreMapApi(req, res) {
+    try {
+      const origin = req.query.origin || 'MJI';
+      const passport_country = (req.query.passport || req.query.passport_country || req.session.user?.passport_country || 'LY').trim().toUpperCase();
+      const passport_expiry = req.query.expiry || req.query.passport_expiry || null;
+      let held_exemptions = [];
+      if (req.query.exemptions) {
+        held_exemptions = Array.isArray(req.query.exemptions)
+          ? req.query.exemptions
+          : req.query.exemptions.split(',').map(s => s.trim().toUpperCase());
+      }
+
+      const routes = await FlightModel.getExploreDestinations({
+        origin,
+        passport_country,
+        passport_expiry,
+        held_exemptions
+      });
+
+      res.json({
+        success: true,
+        origin,
+        passport_country,
+        passport_expiry,
+        count: routes.length,
+        routes
+      });
+    } catch (err) {
+      console.error('Explore Map API error:', err);
+      res.status(500).json({
+        success: false,
+        error: 'حدث خطأ أثناء تحميل بيانات مسارات الخريطة التفاعلية.'
+      });
+    }
+  },
+
   // صفحة حجز تذكرة الطيران
   async showBookingPage(req, res) {
     try {
       const outboundId = req.params.id;
       const returnId = req.query.return_flight_id;
+      const userPassportCountry = (req.query.passport || req.session.user?.passport_country || 'LY').trim().toUpperCase();
+      const userPassportExpiry = req.query.expiry || req.session.user?.passport_expiry || null;
 
-      const flight = await FlightModel.findById(outboundId);
+      const flight = await FlightModel.findById(outboundId, userPassportCountry, userPassportExpiry);
       if (!flight) {
         return res.status(404).render('error', {
           message: 'رحلة الطيران المطلوبة غير موجودة أو تم تعليقها مؤقتاً.'
@@ -228,7 +306,7 @@ const ClientController = {
 
       let returnFlight = null;
       if (returnId) {
-        returnFlight = await FlightModel.findById(returnId);
+        returnFlight = await FlightModel.findById(returnId, userPassportCountry, userPassportExpiry);
         if (returnFlight && new Date(returnFlight.departure_time) <= new Date()) {
           return res.render('error', {
             message: 'عذراً، رحلة العودة المختارة قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد.'
@@ -236,9 +314,21 @@ const ClientController = {
         }
       }
 
+      // فحص مخاطر التأشيرة للرحلة
+      const outboundCompliance = flight.visa_guard || evaluateCompliance(flight, userPassportCountry, userPassportExpiry);
+      const returnCompliance = returnFlight ? (returnFlight.visa_guard || evaluateCompliance(returnFlight, userPassportCountry, userPassportExpiry)) : null;
+
+      const requiresAcknowledgment = outboundCompliance.requiresAcknowledgment ||
+        (returnCompliance && returnCompliance.requiresAcknowledgment);
+
       res.render('client/book', {
         flight,
         returnFlight,
+        outboundCompliance,
+        returnCompliance,
+        requiresAcknowledgment,
+        passport_country: userPassportCountry,
+        passport_expiry: userPassportExpiry,
         title: returnFlight
           ? `حجز رحلة ذهاب وعودة (${flight.flight_number} / ${returnFlight.flight_number})`
           : `حجز تذكرة الرحلة ${flight.flight_number}`
@@ -261,6 +351,9 @@ const ClientController = {
     const passportNumber = (req.body.passport_number || req.session.user.passport_number || '').trim().toUpperCase();
     const passengerPhone = req.body.passenger_phone || req.session.user.phone || '';
     const clientId = req.session.user.id;
+    const userPassportCountry = req.session.user.passport_country || 'LY';
+    const userPassportExpiry = req.session.user.passport_expiry || null;
+    const visaAck = req.body.visa_acknowledgment;
 
     if (seatsRequested < 1 || seatsRequested > 6) {
       return res.render('error', {
@@ -275,7 +368,7 @@ const ClientController = {
     }
 
     try {
-      const flight = await FlightModel.findById(flightId);
+      const flight = await FlightModel.findById(flightId, userPassportCountry, userPassportExpiry);
       if (!flight) {
         return res.render('error', {
           message: 'رحلة الذهاب غير متاحة للحجز حالياً.'
@@ -291,7 +384,7 @@ const ClientController = {
 
       let returnFlight = null;
       if (returnFlightId) {
-        returnFlight = await FlightModel.findById(returnFlightId);
+        returnFlight = await FlightModel.findById(returnFlightId, userPassportCountry, userPassportExpiry);
         if (!returnFlight) {
           return res.render('error', {
             message: 'رحلة العودة غير متاحة للحجز حالياً.'
@@ -302,6 +395,19 @@ const ClientController = {
             message: 'لا يمكن حجز التذكرة: رحلة العودة المختارة قد أقلعت بالفعل أو تجاوزت موعد الإقلاع المحدد.'
           });
         }
+      }
+
+      // التحقق من إقرار مخاطر التأشيرة وجواز السفر (Checkout Acknowledgment Guard)
+      const outboundCompliance = flight.visa_guard || evaluateCompliance(flight, userPassportCountry, userPassportExpiry);
+      const returnCompliance = returnFlight ? (returnFlight.visa_guard || evaluateCompliance(returnFlight, userPassportCountry, userPassportExpiry)) : null;
+
+      const hasRisk = (outboundCompliance && outboundCompliance.requiresAcknowledgment) ||
+        (returnCompliance && returnCompliance.requiresAcknowledgment);
+
+      if (hasRisk && visaAck !== 'acknowledged' && visaAck !== 'on') {
+        return res.render('error', {
+          message: 'يتطلب حجز هذه الرحلة الإقرار الصريح بمتطلبات تأشيرة العبور وصلاحية جواز السفر قبل إتمام الحجز.'
+        });
       }
 
       // فحص توافر مقاعد الذهاب

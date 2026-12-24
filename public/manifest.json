@@ -1,0 +1,27 @@
+{
+  "name": "رؤيا لحجز تذاكر الطيران | Roya Flights",
+  "short_name": "Roya Flights",
+  "description": "منصة حجز تذاكر الطيران مع الشفافية السعرية التامة وحارس مخاطر التأشيرات وخريطة العالم التفاعلية",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0f4c81",
+  "background_color": "#ffffff",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

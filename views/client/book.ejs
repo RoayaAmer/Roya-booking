@@ -148,6 +148,31 @@
                 <span id="total_price_calc" style="font-size: 1.3rem; font-weight: bold; color: #15803d;">0.00 د.ل</span>
             </div>
 
+            <!-- تنبيه حارس مخاطر التأشيرات وجواز السفر (Visa & Passport Risk Guard Acknowledgment) -->
+            <% if (typeof requiresAcknowledgment !== 'undefined' && requiresAcknowledgment) { %>
+                <% const isDanger = (outboundCompliance && outboundCompliance.status === 'DANGER') || (typeof returnCompliance !== 'undefined' && returnCompliance && returnCompliance.status === 'DANGER'); %>
+                <div style="background: <%= isDanger ? '#fef2f2' : '#fffbeb' %>; border: 1px solid <%= isDanger ? '#f87171' : '#f59e0b' %>; border-radius: 6px; padding: 15px; margin: 15px 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; color: <%= isDanger ? '#991b1b' : '#92400e' %>; font-weight: bold; font-size: 0.95rem; margin-bottom: 6px;">
+                        <i class="fa-solid <%= isDanger ? 'fa-circle-xmark' : 'fa-triangle-exclamation' %>"></i>
+                        <span><%= outboundCompliance ? outboundCompliance.headline : 'تنبيه تأشيرة العبور وصلاحية الجواز' %></span>
+                    </div>
+                    <p style="margin: 0 0 10px 0; font-size: 0.85rem; color: <%= isDanger ? '#7f1d1d' : '#78350f' %>; line-height: 1.5;">
+                        <%= outboundCompliance ? outboundCompliance.details : '' %>
+                    </p>
+                    <% if (typeof returnCompliance !== 'undefined' && returnCompliance && returnCompliance.requiresAcknowledgment) { %>
+                        <p style="margin: 6px 0 10px 0; padding-top: 6px; border-top: 1px dashed rgba(0,0,0,0.1); font-size: 0.83rem; color: <%= isDanger ? '#7f1d1d' : '#78350f' %>;">
+                            <strong>رحلة العودة:</strong> <%= returnCompliance.headline %> — <%= returnCompliance.details %>
+                        </p>
+                    <% } %>
+                    <div style="border-top: 1px dashed <%= isDanger ? '#fca5a5' : '#fde68a' %>; padding-top: 10px;">
+                        <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 0.88rem; font-weight: bold; color: <%= isDanger ? '#991b1b' : '#92400e' %>;">
+                            <input type="checkbox" name="visa_acknowledgment" value="acknowledged" required style="width: 18px; height: 18px; margin-top: 2px; accent-color: <%= isDanger ? '#dc2626' : '#d97706' %>;">
+                            <span>أقر وأؤكد بأنني اطلعت على متطلبات تأشيرة العبور وصلاحية وثيقة السفر الموضحة أعلاه، وأتحمل كامل المسؤولية عن استيفاء المستندات المطلوبة قبل موعد الرحلة.</span>
+                        </label>
+                    </div>
+                </div>
+            <% } %>
+
             <button type="submit" class="btn btn-primary btn-block" style="padding: 11px;">
                 <%= returnFlight ? 'تأكيد حجز التذكرتين وإصدار الـ PNR' : 'تأكيد حجز التذكرة الجوية' %>
             </button>

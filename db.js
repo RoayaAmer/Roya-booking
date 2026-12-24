@@ -248,6 +248,14 @@ async function initDb() {
             `, [fTrip.rows[0].id, fReturn.rows[0].id, clientId]);
         }
 
+        // تشغيل ترحيل المطارات وقواعد التأشيرات وتحديث البيانات
+        try {
+            const runVisaMigration = require('./db/seed-visa-map-demo');
+            await runVisaMigration();
+        } catch (migErr) {
+            console.warn('تنبيه أثناء تشغيل ترحيل التأشيرات:', migErr.message);
+        }
+
         console.log(' تم تحديث وتجهيز بنية قاعدة البيانات بنجاح.');
     } catch (err) {
         console.error(' خطأ في تهيئة قاعدة البيانات:', err);

@@ -5,12 +5,12 @@
         <img src="/assets/logo.png" alt="شعار رؤيا للطيران" class="hero-logo-img">
         <div>
             <h1>سافر إلى وجهتك القادمة مع رؤيا للطيران</h1>
-            <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع الشفافية السعرية التامة ومقارنة الأسعار المرنة</p>
+            <p>محرك حجز تذاكر الطيران، رحلات الذهاب والعودة المستقلة مع الشفافية السعرية التامة ومقارنة الأسعار المرنة وخريطة الملاحة العالمية</p>
         </div>
     </div>
 </section>
 
-<!-- شريط البحث والتصفية المرن (Flexbox Filter Bar) -->
+<!-- شريط البحث والتصفية المرن (Flexbox Filter Bar مع خيارات جواز السفر) -->
 <div class="search-card">
     <form action="/" method="GET" class="search-form-flex" id="searchFlightForm">
         <!-- نوع الرحلة -->
@@ -25,13 +25,13 @@
         <!-- مطار الإقلاع -->
         <div class="search-field-item">
             <label for="origin">من:</label>
-            <input type="text" id="origin" name="origin" class="form-control" placeholder="مدينة / مطار الإقلاع" value="<%= search.origin || '' %>">
+            <input type="text" id="origin" name="origin" class="form-control" placeholder="مدينة / مطار الإقلاع (مثال: MJI)" value="<%= search.origin || '' %>">
         </div>
 
         <!-- مطار الوصول -->
         <div class="search-field-item">
             <label for="destination">إلى:</label>
-            <input type="text" id="destination" name="destination" class="form-control" placeholder="مدينة / مطار الوجهة" value="<%= search.destination || '' %>">
+            <input type="text" id="destination" name="destination" class="form-control" placeholder="مدينة / مطار الوجهة (مثال: LHR)" value="<%= search.destination || '' %>">
         </div>
 
         <!-- روزنامة تاريخ الذهاب (مع منع اختيار تواريخ ماضية) -->
@@ -63,13 +63,31 @@
             </select>
         </div>
 
+        <!-- وثيقة وجواز السفر لمطابقة مخاطر التأشيرة (Passport-Aware Guard) -->
+        <div class="search-field-item">
+            <label for="passport_country"><i class="fa-solid fa-passport"></i> جواز السفر:</label>
+            <select id="passport_country" name="passport_country" class="form-control" onchange="onVisaFilterChange()">
+                <option value="LY" <%= (passport_country === 'LY' || !passport_country) ? 'selected' : '' %>>🇱🇾 ليبيا (LY)</option>
+                <option value="TN" <%= passport_country === 'TN' ? 'selected' : '' %>>🇹🇳 تونس (TN)</option>
+                <option value="TR" <%= passport_country === 'TR' ? 'selected' : '' %>>🇹🇷 تركيا (TR)</option>
+                <option value="GB" <%= passport_country === 'GB' ? 'selected' : '' %>>🇬🇧 بريطانيا (GB)</option>
+                <option value="EG" <%= passport_country === 'EG' ? 'selected' : '' %>>🇪🇬 مصر (EG)</option>
+            </select>
+        </div>
+
+        <div class="search-field-item">
+            <label for="passport_expiry">انتهاء الجواز:</label>
+            <input type="date" id="passport_expiry" name="passport_expiry" class="form-control" 
+                   value="<%= passport_expiry || '' %>" onchange="onVisaFilterChange()">
+        </div>
+
         <!-- أزرار الإجراءات -->
         <div class="search-actions-flex">
-            <button type="submit" class="btn btn-primary btn-sm" style="padding: 6px 14px;">
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 7px 15px;">
                 <i class="fa-solid fa-magnifying-glass"></i> بحث
             </button>
-            <% if (search.origin || search.destination || (search.trip_type && search.trip_type !== 'one_way') || search.departure_date || search.return_date || search.provider_id) { %>
-                <a href="/" class="btn btn-secondary btn-sm" style="padding: 6px 10px;">إلغاء</a>
+            <% if (search.origin || search.destination || (search.trip_type && search.trip_type !== 'one_way') || search.departure_date || search.return_date || search.provider_id || (passport_country && passport_country !== 'LY')) { %>
+                <a href="/" class="btn btn-secondary btn-sm" style="padding: 7px 12px;">إلغاء</a>
             <% } %>
         </div>
     </form>
@@ -139,9 +157,7 @@
             <% }); %>
         </div>
 
-        <div id="matrixFilterFeedback" style="display: none; margin-top: 10px; font-size: 0.85rem; color: #1e40af; background: #eff6ff; padding: 6px 12px; border-radius: 4px; border: 1px solid #bfdbfe;">
-            <!-- رسالة تفاعلية تُحدث عبر JavaScript -->
-        </div>
+        <div id="matrixFilterFeedback" style="display: none; margin-top: 10px; font-size: 0.85rem; color: #1e40af; background: #eff6ff; padding: 6px 12px; border-radius: 4px; border: 1px solid #bfdbfe;"></div>
     </div>
 <% } %>
 
@@ -174,6 +190,63 @@
     </div>
 </div>
 
+<!-- ============================================================== -->
+<!-- 3. حاوية معاينة خريطة العالم التفاعلية (Compact Hero Map Preview) -->
+<!-- ============================================================== -->
+<div class="hero-map-preview-card" onclick="openFlightMap()">
+    <div class="hero-map-preview-info">
+        <div class="map-radar-icon">
+            <i class="fa-solid fa-earth-americas"></i>
+        </div>
+        <div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <h3 style="margin: 0; font-size: 1.05rem; color: #1e40af;">
+                    رادار شبكة الطيران ومسارات العبور العالمية
+                </h3>
+                <span class="badge" style="background: #dbeafe; color: #1e40af; font-size: 0.75rem; font-weight: bold;">
+                    خريطة SVG عالية الدقة (~88 KB مضغوط)
+                </span>
+                <span id="mapDataSaverBadge" class="badge" style="display: none; background: #fef3c7; color: #92400e; font-size: 0.75rem;">
+                    <i class="fa-solid fa-bolt"></i> موفر البيانات نشط · تحميل عند النقر
+                </span>
+            </div>
+            <p style="margin: 3px 0 0 0; font-size: 0.83rem; color: #475569;">
+                استكشف مسارات الرحلات الجوية ومحطات الترانزيت حول العالم مع فحص فوري لمخاطر تأشيرات العبور ومؤشر الميزانية
+            </p>
+        </div>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" style="font-weight: bold; padding: 7px 15px; display: inline-flex; align-items: center; gap: 6px;">
+        <i class="fa-solid fa-map-location-dot"></i> فتح خريطة العالم
+    </button>
+</div>
+
+<!-- ============================================================== -->
+<!-- 4. شريط تصفية وإعفاءات تأشيرات العبور (Visa Guard & Exemption Toolbar) -->
+<!-- ============================================================== -->
+<div class="visa-guard-toolbar">
+    <div class="visa-guard-filter-item">
+        <label class="custom-checkbox-label">
+            <input type="checkbox" id="chkHideTransitVisas" onchange="onVisaFilterChange()">
+            <span><i class="fa-solid fa-filter"></i> إخفاء الرحلات التي تتطلب تأشيرة ترانزيت</span>
+        </label>
+    </div>
+    <div class="visa-exemptions-group">
+        <span class="exemptions-title"><i class="fa-solid fa-passport"></i> أحمل تأشيرة سارية:</span>
+        <label class="exemption-chip">
+            <input type="checkbox" id="chkExemptSchengen" onchange="onVisaFilterChange()" <%= (held_exemptions && held_exemptions.includes('SCHENGEN')) ? 'checked' : '' %>>
+            <span>تأشيرة شنغن (Schengen)</span>
+        </label>
+        <label class="exemption-chip">
+            <input type="checkbox" id="chkExemptUS" onchange="onVisaFilterChange()" <%= (held_exemptions && held_exemptions.includes('US')) ? 'checked' : '' %>>
+            <span>الولايات المتحدة (US)</span>
+        </label>
+        <label class="exemption-chip">
+            <input type="checkbox" id="chkExemptUK" onchange="onVisaFilterChange()" <%= (held_exemptions && held_exemptions.includes('UK')) ? 'checked' : '' %>>
+            <span>المملكة المتحدة (UK)</span>
+        </label>
+    </div>
+</div>
+
 <div id="noFlightsMatrixNotice" style="display: none; background: white; border: 1px dashed #cbd5e1; border-radius: 5px; padding: 35px; text-align: center; color: #64748b; margin-bottom: 25px;">
     <p style="margin-bottom: 10px; font-size: 1.05rem;">لا توجد رحلات متوفرة في هذا اليوم المحدد.</p>
     <button type="button" class="btn btn-secondary btn-sm" onclick="filterByMatrixDate('all')">عرض رحلات الأيام الأخرى في شريط الأسعار أعلاه</button>
@@ -195,6 +268,9 @@
             </button>
             <button type="button" class="sort-pill" id="btnSortTimeAsc" onclick="sortFlightsBy('time-asc', this)">
                 <i class="fa-solid fa-clock"></i> حسب موعد الإقلاع
+            </button>
+            <button type="button" class="sort-pill" id="btnShowMapToolbar" onclick="openFlightMap()" style="background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe;">
+                <i class="fa-solid fa-earth-americas"></i> خريطة العالم
             </button>
         </div>
     </div>
@@ -235,17 +311,33 @@
                             const fm = String(fD.getMonth() + 1).padStart(2, '0');
                             const fd = String(fD.getDate()).padStart(2, '0');
                             const fDateStr = `${fy}-${fm}-${fd}`;
+                            const vGuard = f.visa_guard || {};
                         %>
                         <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>" 
                              data-flight-date="<%= fDateStr %>"
                              data-price="<%= f.total_final_price || f.economy_price %>"
-                             data-time="<%= new Date(f.departure_time).getTime() %>">
+                             data-time="<%= new Date(f.departure_time).getTime() %>"
+                             data-flight-raw="<%= JSON.stringify(f).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
                             <div>
+                                <% if (vGuard.status === 'DANGER') { %>
+                                    <div class="visa-compliance-alert danger-banner">
+                                        <i class="fa-solid fa-circle-xmark"></i>
+                                        <strong><%= vGuard.headline %>:</strong> <%= vGuard.details %>
+                                    </div>
+                                <% } %>
+
                                 <div class="trip-header">
                                     <div class="flight-badges">
                                         <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
                                             <%= f.flight_number %>
                                         </span>
+                                        <!-- شارة الامتثال للتأشيرات -->
+                                        <% if (vGuard.status !== 'DANGER') { %>
+                                            <span class="visa-compliance-badge compliance-<%= (vGuard.status || 'clear').toLowerCase() %>" title="<%= vGuard.details || '' %>">
+                                                <i class="fa-solid <%= vGuard.status === 'WARNING' ? 'fa-triangle-exclamation' : 'fa-circle-check' %>"></i>
+                                                <span><%= vGuard.headline || 'رحلة مباشرة · عبور آمن' %></span>
+                                            </span>
+                                        <% } %>
                                     </div>
                                     <span class="airline-tag"><%= f.company_name %></span>
                                 </div>
@@ -254,6 +346,17 @@
                                     <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
                                     <span><%= f.destination_airport %></span>
                                 </div>
+
+                                <div class="trip-leg-meta">
+                                    <% if (f.transit_iata) { %>
+                                        <span><i class="fa-solid fa-shuffle"></i> ترانزيت عبر <%= f.trans_airport_name || f.transit_iata %> (<%= f.layover_hours %> ساعة توقف)</span>
+                                        <span><i class="fa-solid fa-route"></i> <%= f.total_km %> كم (<%= f.leg1_km %> + <%= f.leg2_km %> كم)</span>
+                                    <% } else { %>
+                                        <span><i class="fa-solid fa-plane"></i> رحلة مباشرة دون توقف</span>
+                                        <span><i class="fa-solid fa-route"></i> المسافة: <%= f.total_km %> كم</span>
+                                    <% } %>
+                                </div>
+
                                 <div class="trip-schedule-info">
                                     <div>
                                         <span>الإقلاع:</span>
@@ -318,6 +421,9 @@
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
                                         التفاصيل
                                     </button>
+                                    <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(f).replace(/</g, "\\u003c") %>)'>
+                                        <i class="fa-solid fa-earth-americas"></i> الخريطة
+                                    </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
                                         <input type="radio" name="selected_outbound" value="<%= f.id %>" 
                                                data-price="<%= f.total_final_price || f.economy_price %>" data-num="<%= f.flight_number %>"
@@ -358,17 +464,32 @@
                             const fm = String(fD.getMonth() + 1).padStart(2, '0');
                             const fd = String(fD.getDate()).padStart(2, '0');
                             const fDateStr = `${fy}-${fm}-${fd}`;
+                            const vGuard = f.visa_guard || {};
                         %>
                         <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>" 
                              data-flight-date="<%= fDateStr %>"
                              data-price="<%= f.total_final_price || f.economy_price %>"
-                             data-time="<%= new Date(f.departure_time).getTime() %>">
+                             data-time="<%= new Date(f.departure_time).getTime() %>"
+                             data-flight-raw="<%= JSON.stringify(f).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
                             <div>
+                                <% if (vGuard.status === 'DANGER') { %>
+                                    <div class="visa-compliance-alert danger-banner">
+                                        <i class="fa-solid fa-circle-xmark"></i>
+                                        <strong><%= vGuard.headline %>:</strong> <%= vGuard.details %>
+                                    </div>
+                                <% } %>
+
                                 <div class="trip-header">
                                     <div class="flight-badges">
                                         <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
                                             <%= f.flight_number %>
                                         </span>
+                                        <% if (vGuard.status !== 'DANGER') { %>
+                                            <span class="visa-compliance-badge compliance-<%= (vGuard.status || 'clear').toLowerCase() %>" title="<%= vGuard.details || '' %>">
+                                                <i class="fa-solid <%= vGuard.status === 'WARNING' ? 'fa-triangle-exclamation' : 'fa-circle-check' %>"></i>
+                                                <span><%= vGuard.headline || 'رحلة مباشرة · عبور آمن' %></span>
+                                            </span>
+                                        <% } %>
                                     </div>
                                     <span class="airline-tag"><%= f.company_name %></span>
                                 </div>
@@ -377,6 +498,17 @@
                                     <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
                                     <span><%= f.destination_airport %></span>
                                 </div>
+
+                                <div class="trip-leg-meta">
+                                    <% if (f.transit_iata) { %>
+                                        <span><i class="fa-solid fa-shuffle"></i> ترانزيت عبر <%= f.trans_airport_name || f.transit_iata %> (<%= f.layover_hours %> ساعة توقف)</span>
+                                        <span><i class="fa-solid fa-route"></i> <%= f.total_km %> كم (<%= f.leg1_km %> + <%= f.leg2_km %> كم)</span>
+                                    <% } else { %>
+                                        <span><i class="fa-solid fa-plane"></i> رحلة مباشرة دون توقف</span>
+                                        <span><i class="fa-solid fa-route"></i> المسافة: <%= f.total_km %> كم</span>
+                                    <% } %>
+                                </div>
+
                                 <div class="trip-schedule-info">
                                     <div>
                                         <span>الإقلاع:</span>
@@ -440,6 +572,9 @@
                                     <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
                                         التفاصيل
                                     </button>
+                                    <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(f).replace(/</g, "\\u003c") %>)'>
+                                        <i class="fa-solid fa-earth-americas"></i> الخريطة
+                                    </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
                                         <input type="radio" name="selected_return" value="<%= f.id %>" 
                                                data-price="<%= f.total_final_price || f.economy_price %>" data-num="<%= f.flight_number %>"
@@ -494,12 +629,21 @@
                     const fm = String(fD.getMonth() + 1).padStart(2, '0');
                     const fd = String(fD.getDate()).padStart(2, '0');
                     const fDateStr = `${fy}-${fm}-${fd}`;
+                    const vGuard = flight.visa_guard || {};
                 %>
                 <div class="trip-card" 
                      data-flight-date="<%= fDateStr %>"
                      data-price="<%= flight.total_final_price || flight.economy_price %>"
-                     data-time="<%= new Date(flight.departure_time).getTime() %>">
+                     data-time="<%= new Date(flight.departure_time).getTime() %>"
+                     data-flight-raw="<%= JSON.stringify(flight).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
                     <div>
+                        <% if (vGuard.status === 'DANGER') { %>
+                            <div class="visa-compliance-alert danger-banner">
+                                <i class="fa-solid fa-circle-xmark"></i>
+                                <strong><%= vGuard.headline %>:</strong> <%= vGuard.details %>
+                            </div>
+                        <% } %>
+
                         <div class="trip-header">
                             <div class="flight-badges">
                                 <span style="font-size: 0.85rem; font-weight: bold; background: #e0f2fe; color: #0369a1; padding: 2px 7px; border-radius: 3px;">
@@ -508,6 +652,12 @@
                                 <span style="font-size: 0.8rem; background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 3px;">
                                     ذهاب فقط
                                 </span>
+                                <% if (vGuard.status !== 'DANGER') { %>
+                                    <span class="visa-compliance-badge compliance-<%= (vGuard.status || 'clear').toLowerCase() %>" title="<%= vGuard.details || '' %>">
+                                        <i class="fa-solid <%= vGuard.status === 'WARNING' ? 'fa-triangle-exclamation' : 'fa-circle-check' %>"></i>
+                                        <span><%= vGuard.headline || 'رحلة مباشرة · عبور آمن' %></span>
+                                    </span>
+                                <% } %>
                             </div>
                             <span class="airline-tag"><%= flight.company_name %></span>
                         </div>
@@ -516,6 +666,19 @@
                             <span><%= flight.origin_airport %></span>
                             <i class="fa-solid fa-arrow-left" style="color: #64748b; font-size: 0.85rem;"></i>
                             <span><%= flight.destination_airport %></span>
+                        </div>
+
+                        <div class="trip-leg-meta">
+                            <% if (flight.transit_iata) { %>
+                                <span><i class="fa-solid fa-shuffle"></i> ترانزيت عبر <%= flight.trans_airport_name || flight.transit_iata %> (<%= flight.layover_hours %> ساعة توقف)</span>
+                                <span><i class="fa-solid fa-route"></i> <%= flight.total_km %> كم (<%= flight.leg1_km %> + <%= flight.leg2_km %> كم)</span>
+                                <% if (flight.is_self_transfer) { %>
+                                    <span class="badge" style="background: #fef2f2; color: #b91c1c; font-size: 0.72rem;">ترانزيت ذاتي للأمتعة</span>
+                                <% } %>
+                            <% } else { %>
+                                <span><i class="fa-solid fa-plane"></i> رحلة مباشرة دون توقف</span>
+                                <span><i class="fa-solid fa-route"></i> المسافة: <%= flight.total_km %> كم</span>
+                            <% } %>
                         </div>
 
                         <div class="trip-schedule-info">
@@ -582,9 +745,18 @@
                             <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(flight) %>)">
                                 تفاصيل الرحلة
                             </button>
-                            <a href="/book/<%= flight.id %>" class="btn btn-primary btn-sm">
-                                حجز التذكرة
-                            </a>
+                            <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(flight).replace(/</g, "\\u003c") %>)'>
+                                <i class="fa-solid fa-earth-americas"></i> الخريطة
+                            </button>
+                            <% if (vGuard.status === 'WARNING' || vGuard.status === 'DANGER') { %>
+                                <button type="button" class="btn btn-primary btn-sm" onclick='promptVisaWarningBeforeBooking(<%= flight.id %>, <%- JSON.stringify(vGuard).replace(/</g, "\\u003c") %>)'>
+                                    حجز التذكرة
+                                </button>
+                            <% } else { %>
+                                <a href="/book/<%= flight.id %>" class="btn btn-primary btn-sm">
+                                    حجز التذكرة
+                                </a>
+                            <% } %>
                         </div>
                     </div>
                 </div>
@@ -592,6 +764,72 @@
         </div>
     <% } %>
 <% } %>
+
+<!-- ============================================================== -->
+<!-- 5. مساحة عمل خريطة العالم التفاعلية (Full Map Workspace Modal) -->
+<!-- ============================================================== -->
+<div id="mapWorkspaceModal" class="map-workspace-modal" style="display: none;">
+    <div class="map-workspace-header">
+        <div class="map-workspace-title">
+            <i class="fa-solid fa-earth-americas" style="color: #3b82f6;"></i>
+            <span>خريطة الملاحة الجوية ومسارات الطيران العالمية</span>
+        </div>
+
+        <!-- شريط الميزانية الصادقة (Honest Budget Discovery Slider) -->
+        <div class="map-budget-slider-box">
+            <label for="mapBudgetSlider" style="font-size: 0.85rem; font-weight: bold; color: #065f46; display: flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-coins"></i> سقف الميزانية الشاملة:
+                <span id="mapBudgetVal" style="color: #15803d; font-size: 0.95rem; font-weight: 800;">3000 د.ل</span>
+            </label>
+            <input type="range" id="mapBudgetSlider" min="500" max="3500" step="50" value="3000" oninput="onBudgetSliderChange(this.value)">
+        </div>
+
+        <!-- أدوات التحكم والتقريب والضبط الإقليمي -->
+        <div class="map-controls-group">
+            <div class="map-presets">
+                <button type="button" class="btn btn-sm map-preset-btn active" id="presetBtn_mena" onclick="setMapPreset('mena')">الشرق الأوسط وأوروبا</button>
+                <button type="button" class="btn btn-sm map-preset-btn" id="presetBtn_world" onclick="setMapPreset('world')">العالم</button>
+                <button type="button" class="btn btn-sm map-preset-btn" id="presetBtn_americas" onclick="setMapPreset('americas')">الأمريكتين</button>
+            </div>
+            <div class="map-zoom-buttons">
+                <span id="mapZoomLevelBadge" style="background:#0f172a; color:#93c5fd; border:1px solid #334155; border-radius:4px; padding:4px 8px; font-size:0.78rem; font-weight:bold; display:inline-flex; align-items:center;" title="مستوى التكبير الحالي">1.0x</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="zoomMapIn()" title="تكبير">+</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="zoomMapOut()" title="تصغير">-</button>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="setMapPreset('reset')" title="إعادة ضبط"><i class="fa-solid fa-arrows-rotate"></i></button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="closeFlightMap()" style="font-weight: bold;">
+                <i class="fa-solid fa-xmark"></i> العودة للقائمة
+            </button>
+        </div>
+    </div>
+
+    <!-- مساحة عرض SVG -->
+    <div class="map-canvas-container" id="svgMapCanvas"></div>
+
+    <!-- بطاقة معاينة الوجهة عند النقر على دبوس -->
+    <div id="mapDestinationPreview" class="map-dest-preview" style="display: none;"></div>
+</div>
+
+<!-- ============================================================== -->
+<!-- 6. نافذة تنبيه مخاطر التأشيرة قبل الحجز (Checkout Acknowledgment Modal) -->
+<!-- ============================================================== -->
+<div id="visaWarningModal" class="modal-overlay" onclick="closeVisaWarningModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 style="margin: 0; color: #b45309;" id="visaModalTitle">
+                <i class="fa-solid fa-triangle-exclamation"></i> تنبيه اشتراطات التأشيرة والوثائق
+            </h3>
+            <button type="button" class="modal-close-btn" onclick="closeVisaWarningModalDirect()">&times;</button>
+        </div>
+        <div class="modal-body" id="visaModalBody"></div>
+        <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" onclick="closeVisaWarningModalDirect()">إلغاء</button>
+            <button type="button" class="btn btn-primary" id="btnConfirmVisaAndBook" disabled onclick="submitVisaConfirmedBooking()">
+                متابعة الحجز
+            </button>
+        </div>
+    </div>
+</div>
 
 <!-- نافذة تفاصيل الرحلة المنبثقة (Flight Details Dialog / Modal) -->
 <div id="flightModal" class="modal-overlay" onclick="closeFlightDetails(event)">
@@ -604,9 +842,7 @@
             <button type="button" class="modal-close-btn" onclick="closeFlightDetailsDirect()">&times;</button>
         </div>
 
-        <div class="modal-body" id="modalFlightBody">
-            <!-- تعبئة تفاعلية بواسطة JavaScript -->
-        </div>
+        <div class="modal-body" id="modalFlightBody"></div>
 
         <div class="modal-footer">
             <button type="button" class="btn btn-secondary" onclick="closeFlightDetailsDirect()">إغلاق</button>
@@ -616,6 +852,10 @@
 </div>
 
 <script>
+    // إتاحة بيانات الرحلات لكافة وظائف الجافاسكربت بأمان
+    window.PAGE_FLIGHTS_DATA = <%- JSON.stringify(flights).replace(/</g, '\\u003c') %>;
+    window.CURRENT_MATRIX_DATE = '<%= (typeof search !== "undefined" && search.departure_date) ? search.departure_date : "all" %>';
+
     // إظهار أو إخفاء حقل تاريخ العودة حسب نوع الرحلة
     function toggleReturnDateField() {
         const tripType = document.getElementById('trip_type').value;
@@ -628,17 +868,15 @@
         }
     }
 
-    // ==============================================================
     // المنطق التفاعلي لشريط مصفوفة التواريخ المرنة (Price Matrix Filter)
-    // ==============================================================
     function filterByMatrixDate(targetDate) {
+        window.CURRENT_MATRIX_DATE = targetDate;
         const cards = document.querySelectorAll('.trip-card[data-flight-date]');
         const dayCards = document.querySelectorAll('.matrix-day-card');
         const feedbackEl = document.getElementById('matrixFilterFeedback');
         const emptyNotice = document.getElementById('noFlightsMatrixNotice');
         const flightsGrid = document.getElementById('flightsGrid') || document.getElementById('flightsContainer');
 
-        // تحديث المظهر النشط على بطاقات أيام المصفوفة
         dayCards.forEach(c => {
             if (targetDate === 'all') {
                 c.classList.remove('active');
@@ -661,7 +899,6 @@
             }
         });
 
-        // رسالة الإفادة السريعة
         if (feedbackEl) {
             feedbackEl.style.display = 'block';
             if (targetDate === 'all') {
@@ -671,7 +908,6 @@
             }
         }
 
-        // إظهار إشعار الفراغ إن لم تكن هناك رحلات في اليوم المختار
         if (visibleCount === 0) {
             if (emptyNotice) emptyNotice.style.display = 'block';
             if (flightsGrid) flightsGrid.style.display = 'none';
@@ -683,13 +919,10 @@
         const countHeader = document.getElementById('flightResultsCount');
         if (countHeader) countHeader.innerText = `المتاح: ${visibleCount} رحلة`;
 
-        // تحديث تمييز الرحلة الأرخص بالإطار الأخضر بعد الفلترة
         updateCheapestFlightHighlight();
     }
 
-    // ==============================================================
     // تمييز الرحلة الأرخص سعراً بالإطار الأخضر في حاوية الرحلات
-    // ==============================================================
     function updateCheapestFlightHighlight() {
         const grids = document.querySelectorAll('.trips-grid');
 
@@ -697,14 +930,10 @@
             const allCards = Array.from(grid.querySelectorAll('.trip-card'));
             const visibleCards = allCards.filter(c => c.style.display !== 'none');
 
-            // إزالة تمييز الإطار الأخضر السابق من كافة البطاقات
-            allCards.forEach(c => {
-                c.classList.remove('cheapest-card');
-            });
+            allCards.forEach(c => c.classList.remove('cheapest-card'));
 
             if (visibleCards.length === 0) return;
 
-            // تحديد أقل سعر بين الرحلات المعروضة حالياً
             let minPrice = Infinity;
             visibleCards.forEach(c => {
                 const p = parseFloat(c.getAttribute('data-price')) || Infinity;
@@ -713,7 +942,6 @@
 
             if (minPrice === Infinity) return;
 
-            // إحاطة البطاقة/البطاقات ذات السعر الأقل بالإطار الأخضر فقط
             visibleCards.forEach(c => {
                 const p = parseFloat(c.getAttribute('data-price')) || Infinity;
                 if (Math.abs(p - minPrice) < 0.01) {
@@ -723,11 +951,8 @@
         });
     }
 
-    // ==============================================================
     // ترتيب الرحلات الجوية في الحاوية (Ordering By Price / Time)
-    // ==============================================================
     function sortFlightsBy(order, btnEl) {
-        // تحديث مظهر أزرار الفرز
         document.querySelectorAll('.sort-pill').forEach(b => b.classList.remove('active'));
         if (btnEl) {
             btnEl.classList.add('active');
@@ -761,13 +986,10 @@
             cards.forEach(card => grid.appendChild(card));
         });
 
-        // تحديث الإطار الأخضر للأرخص بعد إعادة الترتيب
         updateCheapestFlightHighlight();
     }
 
-    // ==============================================================
     // المنطق التفاعلي لمفتاح الشفافية السعرية التامة (Honest Pricing Toggle)
-    // ==============================================================
     function toggleHonestPricing(isExpanded) {
         const receipts = document.querySelectorAll('.price-receipt-card');
         const label = document.getElementById('honestToggleLabel');
@@ -785,7 +1007,6 @@
         }
     }
 
-    // فتح وإغلاق كشف فاتورة تذكرة فردية
     function toggleCardReceipt(receiptId) {
         const el = document.getElementById(receiptId);
         if (el) {
@@ -793,7 +1014,6 @@
         }
     }
 
-    // تحديث ملخص حجز الذهاب والعودة تفاعلياً
     function onFlightSelectionChange() {
         const selOut = document.querySelector('input[name="selected_outbound"]:checked');
         const selRet = document.querySelector('input[name="selected_return"]:checked');
@@ -822,7 +1042,6 @@
         window.location.href = `/book/${selOut.value}?return_flight_id=${selRet.value}`;
     }
 
-    // فتح نافذة تفاصيل الرحلة
     function openFlightDetails(flight) {
         document.getElementById('modalFlightNumber').innerText = `تفاصيل الرحلة ${flight.flight_number} - ${flight.company_name}`;
         
@@ -834,6 +1053,16 @@
             <div class="modal-row">
                 <span>مسار الطيران:</span>
                 <strong>${flight.origin_airport} <i class="fa-solid fa-arrow-left" style="font-size: 0.8rem; margin: 0 4px;"></i> ${flight.destination_airport}</strong>
+            </div>
+            ${flight.transit_iata ? `
+            <div class="modal-row" style="background:#eff6ff; padding:4px 6px; border-radius:4px;">
+                <span>محطة الترانزيت:</span>
+                <strong style="color:#1d4ed8;">${flight.trans_airport_name || flight.transit_iata} (${flight.layover_hours} ساعة توقف)</strong>
+            </div>
+            ` : ''}
+            <div class="modal-row">
+                <span>المسافة الجوية المحسوبة:</span>
+                <strong>${flight.total_km || 0} كم</strong>
             </div>
             <div class="modal-row">
                 <span>طراز الطائرة والأسطول:</span>

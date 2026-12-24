@@ -9,6 +9,9 @@ const { requireRole } = require('../middlewares/auth.middleware');
 // الصفحة الرئيسية: تصفح وبحث الرحلات (متاحة للضيوف والمسافرين)
 router.get('/', ClientController.showHomePage);
 
+// واجهة برمجية لاستكشاف رحلات ومسارات خريطة العالم التفاعلية (Honest Budget Discovery API)
+router.get('/api/map/explore', ClientController.getExploreMapApi);
+
 // حجز تذكرة طيران (ذهاب فقط أو ذهاب وعودة) - يتطلب تسجيل الدخول كمسافر
 router.get('/book/:id', requireRole('client'), ClientController.showBookingPage);
 router.post('/book/:id', requireRole('client'), ClientController.processBooking);

@@ -3,6 +3,8 @@
 
 const express = require('express');
 const path = require('path');
+const fs = require('fs');
+const zlib = require('zlib');
 const session = require('express-session');
 const db = require('./db');
 require('dotenv').config();
@@ -19,8 +21,30 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
+// ضغط ملف خريطة العالم SVG تلقائياً عبر Gzip لتقليل حجم النقل الشبكي مع دقة 50m عالية
+app.get('/assets/world-map.svg', (req, res, next) => {
+  const svgPath = path.join(__dirname, 'public', 'assets', 'world-map.svg');
+  if (!fs.existsSync(svgPath)) return next();
+  const acceptEncoding = req.headers['accept-encoding'] || '';
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (acceptEncoding.includes('gzip')) {
+    res.setHeader('Content-Encoding', 'gzip');
+    return fs.createReadStream(svgPath).pipe(zlib.createGzip()).pipe(res);
+  }
+  return fs.createReadStream(svgPath).pipe(res);
+});
+
 // الملفات الثابتة ومعالجة بيانات النماذج
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: '1d',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.svg') || filePath.endsWith('.png') || filePath.endsWith('.woff2') || filePath.endsWith('.css') || filePath.endsWith('.js')) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }
+}));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 

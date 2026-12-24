@@ -1,13 +1,23 @@
 // models/flight.model.js
-// استعلامات وعمليات جدول الرحلات الجوية (flights) مع دعم المقارنة المرنة للتواريخ والشفافية السعرية التامة
+// استعلامات وعمليات جدول الرحلات الجوية (flights) مع دعم المقارنة المرنة والشفافية السعرية
+// وفحص مخاطر تأشيرات العبور (Passport-Aware Visa Risk Guard) وحساب المسافات الجوية
 
 const db = require('../db');
+const { enrichFlightWithVisaAndDistance } = require('../services/visaGuard');
 
 const FlightModel = {
-  // البحث في الرحلات الجوية وفق معايير متعددة
-  // ميزة المقارنة المرنة (Flexible-First): عند البحث بتاريخ معين، يتم جلب نافذة 7 أيام (+/- 3 أيام) باستخدام BETWEEN
-  // ميزة الشفافية السعرية (Anti-Drip Pricing): حساب حقل total_final_price في الاستعلام مباشرة
-  async searchFlights({ origin, destination, date, provider_id }) {
+  // البحث في الرحلات الجوية وفق معايير متعددة مع ربط المطارات وقواعد التأشيرات
+  async searchFlights({
+    origin,
+    destination,
+    date,
+    provider_id,
+    passport_country = 'LY',
+    passport_expiry = null,
+    held_exemptions = []
+  }) {
+    const passport = (passport_country || 'LY').trim().toUpperCase();
+
     let query = `
       SELECT f.*, 
              ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
@@ -18,21 +28,47 @@ const FlightModel = {
                    COALESCE(f.taxes, f.economy_price * 0.15) + 
                    COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
                    COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
-             p.company_name, p.iata_code, a.model_name, a.registration_code
+             p.company_name, p.iata_code, a.model_name, a.registration_code,
+             -- مطار الإقلاع
+             COALESCE(f.origin_iata, orig.iata_code) AS origin_iata,
+             orig.airport_name AS orig_airport_name, orig.city_name AS orig_city, orig.country_code AS orig_country,
+             orig.latitude AS orig_lat, orig.longitude AS orig_lon,
+             -- مطار الوصول
+             COALESCE(f.destination_iata, dest.iata_code) AS destination_iata,
+             dest.airport_name AS dest_airport_name, dest.city_name AS dest_city, dest.country_code AS dest_country,
+             dest.latitude AS dest_lat, dest.longitude AS dest_lon,
+             -- مطار الترانزيت
+             f.transit_iata,
+             trans.airport_name AS trans_airport_name, trans.city_name AS trans_city, trans.country_code AS trans_country,
+             trans.latitude AS trans_lat, trans.longitude AS trans_lon,
+             -- قواعد التأشيرة للترانزيت والوجهة
+             vr_trans.requires_airside_visa,
+             vr_trans.requires_landside_visa,
+             vr_trans.max_visa_free_hours,
+             vr_trans.exemption_visas,
+             COALESCE(vr_dest.min_passport_validity_months, vr_trans.min_passport_validity_months, 6) AS min_passport_validity_months,
+             COALESCE(vr_trans.advisory_note, vr_dest.advisory_note, '') AS advisory_note
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+      LEFT JOIN airports orig ON (f.origin_iata = orig.iata_code OR f.origin_airport ILIKE '%' || orig.iata_code || '%')
+      LEFT JOIN airports dest ON (f.destination_iata = dest.iata_code OR f.destination_airport ILIKE '%' || dest.iata_code || '%')
+      LEFT JOIN airports trans ON f.transit_iata = trans.iata_code
+      LEFT JOIN visa_rules vr_trans ON vr_trans.passport_country = $1 AND vr_trans.transit_country = trans.country_code
+      LEFT JOIN visa_rules vr_dest ON vr_dest.passport_country = $1 AND vr_dest.transit_country = dest.country_code
       WHERE f.status = 'active' AND f.departure_time >= NOW()
     `;
-    const params = [];
+    const params = [passport];
 
     if (origin && origin.trim() !== '') {
       params.push(`%${origin.trim()}%`);
-      query += ` AND f.origin_airport ILIKE $${params.length}`;
+      const pIdx = params.length;
+      query += ` AND (f.origin_airport ILIKE $${pIdx} OR orig.iata_code ILIKE $${pIdx} OR orig.city_name ILIKE $${pIdx})`;
     }
     if (destination && destination.trim() !== '') {
       params.push(`%${destination.trim()}%`);
-      query += ` AND f.destination_airport ILIKE $${params.length}`;
+      const pIdx = params.length;
+      query += ` AND (f.destination_airport ILIKE $${pIdx} OR dest.iata_code ILIKE $${pIdx} OR dest.city_name ILIKE $${pIdx})`;
     }
 
     // شرط نافذة الـ 7 أيام (+/- 3 أيام) باستخدام BETWEEN
@@ -44,8 +80,8 @@ const FlightModel = {
         const end = new Date(target);
         end.setDate(end.getDate() + 3);
 
-        const startStr = start.toISOString().split('T')[0];
-        const endStr = end.toISOString().split('T')[0];
+        const startStr = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}-${String(start.getDate()).padStart(2, '0')}`;
+        const endStr = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, '0')}-${String(end.getDate()).padStart(2, '0')}`;
 
         params.push(startStr);
         const pStart = params.length;
@@ -64,11 +100,75 @@ const FlightModel = {
     query += ' ORDER BY f.departure_time ASC';
 
     const result = await db.query(query, params);
-    return result.rows;
+
+    // تزويد كل رحلة بتقييم الامتثال للتأشيرات وحساب المسافات الجوية
+    return result.rows.map(flight =>
+      enrichFlightWithVisaAndDistance(flight, passport, passport_expiry, held_exemptions)
+    );
   },
 
-  // جلب تفاصيل رحلة جوية معينة بواسطة المعرف مع الحساب السعري الشامل
-  async findById(id) {
+  // جلب أرخص رحلة لكل وجهة لاكتشاف الميزانية الصادقة على الخريطة التفاعلية (Honest Budget Discovery)
+  async getExploreDestinations({
+    origin = 'MJI',
+    passport_country = 'LY',
+    passport_expiry = null,
+    held_exemptions = []
+  }) {
+    const passport = (passport_country || 'LY').trim().toUpperCase();
+    const origCode = (origin || 'MJI').trim().toUpperCase();
+
+    const query = `
+      SELECT DISTINCT ON (COALESCE(f.destination_iata, dest.iata_code))
+             f.*,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70), 2) AS base_fare,
+             ROUND(COALESCE(f.taxes, f.economy_price * 0.15), 2) AS taxes,
+             ROUND(COALESCE(f.baggage_fee, f.economy_price * 0.10), 2) AS baggage_fee,
+             ROUND(COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS service_fee,
+             ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                   COALESCE(f.taxes, f.economy_price * 0.15) + 
+                   COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                   COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
+             p.company_name, p.iata_code,
+             COALESCE(f.origin_iata, orig.iata_code) AS origin_iata,
+             orig.city_name AS orig_city, orig.country_code AS orig_country,
+             orig.latitude AS orig_lat, orig.longitude AS orig_lon,
+             COALESCE(f.destination_iata, dest.iata_code) AS destination_iata,
+             dest.airport_name AS dest_airport_name, dest.city_name AS dest_city,
+             dest.country_code AS dest_country, dest.country_name AS dest_country_name,
+             dest.latitude AS dest_lat, dest.longitude AS dest_lon,
+             f.transit_iata,
+             trans.airport_name AS trans_airport_name, trans.city_name AS trans_city, trans.country_code AS trans_country,
+             trans.latitude AS trans_lat, trans.longitude AS trans_lon,
+             vr_trans.requires_airside_visa, vr_trans.requires_landside_visa, vr_trans.max_visa_free_hours, vr_trans.exemption_visas,
+             COALESCE(vr_dest.min_passport_validity_months, vr_trans.min_passport_validity_months, 6) AS min_passport_validity_months,
+             COALESCE(vr_trans.advisory_note, vr_dest.advisory_note, '') AS advisory_note
+      FROM flights f
+      JOIN providers p ON f.provider_id = p.id
+      LEFT JOIN airports orig ON (f.origin_iata = orig.iata_code OR f.origin_airport ILIKE '%' || orig.iata_code || '%')
+      LEFT JOIN airports dest ON (f.destination_iata = dest.iata_code OR f.destination_airport ILIKE '%' || dest.iata_code || '%')
+      LEFT JOIN airports trans ON f.transit_iata = trans.iata_code
+      LEFT JOIN visa_rules vr_trans ON vr_trans.passport_country = $1 AND vr_trans.transit_country = trans.country_code
+      LEFT JOIN visa_rules vr_dest ON vr_dest.passport_country = $1 AND vr_dest.transit_country = dest.country_code
+      WHERE f.status = 'active' AND f.departure_time >= NOW()
+        AND (f.origin_iata = $2 OR f.origin_airport ILIKE '%' || $2 || '%')
+      ORDER BY COALESCE(f.destination_iata, dest.iata_code),
+               ROUND(COALESCE(f.base_fare, f.economy_price * 0.70) + 
+                     COALESCE(f.taxes, f.economy_price * 0.15) + 
+                     COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
+                     COALESCE(f.service_fee, f.economy_price * 0.05), 2) ASC
+    `;
+
+    const result = await db.query(query, [passport, origCode]);
+
+    return result.rows.map(flight =>
+      enrichFlightWithVisaAndDistance(flight, passport, passport_expiry, held_exemptions)
+    );
+  },
+
+  // جلب تفاصيل رحلة جوية معينة بواسطة المعرف
+  async findById(id, passport_country = 'LY', passport_expiry = null, held_exemptions = []) {
+    const passport = (passport_country || 'LY').trim().toUpperCase();
+
     const result = await db.query(
       `
       SELECT f.*, 
@@ -80,15 +180,34 @@ const FlightModel = {
                    COALESCE(f.taxes, f.economy_price * 0.15) + 
                    COALESCE(f.baggage_fee, f.economy_price * 0.10) + 
                    COALESCE(f.service_fee, f.economy_price * 0.05), 2) AS total_final_price,
-             p.company_name, p.iata_code, a.model_name, a.registration_code
+             p.company_name, p.iata_code, a.model_name, a.registration_code,
+             COALESCE(f.origin_iata, orig.iata_code) AS origin_iata,
+             orig.airport_name AS orig_airport_name, orig.city_name AS orig_city, orig.country_code AS orig_country,
+             orig.latitude AS orig_lat, orig.longitude AS orig_lon,
+             COALESCE(f.destination_iata, dest.iata_code) AS destination_iata,
+             dest.airport_name AS dest_airport_name, dest.city_name AS dest_city, dest.country_code AS dest_country,
+             dest.latitude AS dest_lat, dest.longitude AS dest_lon,
+             f.transit_iata,
+             trans.airport_name AS trans_airport_name, trans.city_name AS trans_city, trans.country_code AS trans_country,
+             trans.latitude AS trans_lat, trans.longitude AS trans_lon,
+             vr_trans.requires_airside_visa, vr_trans.requires_landside_visa, vr_trans.max_visa_free_hours, vr_trans.exemption_visas,
+             COALESCE(vr_dest.min_passport_validity_months, vr_trans.min_passport_validity_months, 6) AS min_passport_validity_months,
+             COALESCE(vr_trans.advisory_note, vr_dest.advisory_note, '') AS advisory_note
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
+      LEFT JOIN airports orig ON (f.origin_iata = orig.iata_code OR f.origin_airport ILIKE '%' || orig.iata_code || '%')
+      LEFT JOIN airports dest ON (f.destination_iata = dest.iata_code OR f.destination_airport ILIKE '%' || dest.iata_code || '%')
+      LEFT JOIN airports trans ON f.transit_iata = trans.iata_code
+      LEFT JOIN visa_rules vr_trans ON vr_trans.passport_country = $2 AND vr_trans.transit_country = trans.country_code
+      LEFT JOIN visa_rules vr_dest ON vr_dest.passport_country = $2 AND vr_dest.transit_country = dest.country_code
       WHERE f.id = $1 AND f.status = 'active'
       `,
-      [id]
+      [id, passport]
     );
-    return result.rows[0] || null;
+
+    if (!result.rows[0]) return null;
+    return enrichFlightWithVisaAndDistance(result.rows[0], passport, passport_expiry, held_exemptions);
   },
 
   // جلب تفاصيل رحلة مع التحقق للمزود
@@ -238,7 +357,8 @@ const FlightModel = {
     provider_id, aircraft_id, flight_number, origin_airport, destination_airport,
     departure_time, arrival_time, economy_price, business_price,
     base_fare, taxes, baggage_fee, service_fee,
-    economy_seats, business_seats, baggage_allowance
+    economy_seats, business_seats, baggage_allowance,
+    origin_iata, destination_iata, transit_iata, layover_hours, is_self_transfer
   }) {
     const ecoPrice = parseFloat(economy_price);
     const base = base_fare ? parseFloat(base_fare) : parseFloat((ecoPrice * 0.70).toFixed(2));
@@ -250,11 +370,13 @@ const FlightModel = {
       `
       INSERT INTO flights (
         provider_id, aircraft_id, flight_number, trip_type,
-        origin_airport, destination_airport, departure_time, arrival_time,
+        origin_airport, destination_airport, origin_iata, destination_iata, transit_iata,
+        layover_hours, is_self_transfer,
+        departure_time, arrival_time,
         economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
         economy_available_seats, business_available_seats,
         baggage_allowance, status
-      ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, 'active')
+      ) VALUES ($1, $2, $3, 'one_way', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, 'active')
       RETURNING *
       `,
       [
@@ -263,6 +385,11 @@ const FlightModel = {
         flight_number.trim().toUpperCase(),
         origin_airport.trim(),
         destination_airport.trim(),
+        origin_iata ? origin_iata.trim().toUpperCase() : null,
+        destination_iata ? destination_iata.trim().toUpperCase() : null,
+        transit_iata ? transit_iata.trim().toUpperCase() : null,
+        layover_hours ? parseFloat(layover_hours) : 0,
+        is_self_transfer === true || is_self_transfer === 'true',
         departure_time,
         arrival_time,
         ecoPrice,
