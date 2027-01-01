@@ -7,7 +7,7 @@ const fs = require('fs');
 const zlib = require('zlib');
 const session = require('express-session');
 const db = require('./db');
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 // استيراد المسارات المنفصلة
 const authRoutes = require('./routes/auth.routes');
@@ -84,9 +84,6 @@ app.use((req, res) => {
 // بدء تشغيل الخادم والاتصال بقاعدة البيانات
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
-  console.log('====================================================');
-  console.log('Roya Flights Server running smoothly');
-  console.log(`Server URL: http://localhost:${PORT}`);
-  console.log('====================================================');
+  console.log(`Server listening on http://localhost:${PORT}`);
   await db.initDb();
 });

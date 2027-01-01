@@ -101,7 +101,12 @@
                             <i class="fa-solid fa-envelope"></i> البريد الإلكتروني (E-Ticket Itinerary):
                         </div>
                         <div style="color: #334155; font-size: 0.82rem; word-break: break-all;">
-                            تم إرسال التذكرة الإلكترونية إلى: <strong><%= notification.email.to %></strong>
+                            <% if (notification.emailSent) { %>
+                                <span style="color: #15803d; font-weight: bold;">تم الإرسال فعلياً عبر SMTP إلى:</span>
+                            <% } else { %>
+                                <span style="color: #b45309; font-weight: bold;">معاينة البريد الموجه إلى:</span>
+                            <% } %>
+                            <strong><%= notification.email.to %></strong>
                         </div>
                     </div>
 

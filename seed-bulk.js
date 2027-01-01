@@ -6,8 +6,6 @@ const db = require('./db');
 const bcrypt = require('bcryptjs');
 
 async function seedBulkData() {
-    console.log('✈️ بدء عملية تفريغ وإعادة ملء قاعدة البيانات بالبيانات الضخمة والواقعية...');
-
     // 1. تفريغ الجداول مع إعادة ضبط الترقيم التلقائي
     await db.query(`
         TRUNCATE TABLE disputes, passengers, bookings, flights, aircrafts, users, providers RESTART IDENTITY CASCADE;
@@ -18,7 +16,6 @@ async function seedBulkData() {
     // ==========================================
     // 2. شركات الطيران الليبية المعتمدة (6 شركات)
     // ==========================================
-    console.log('🏢 جاري إضافة شركات الطيران والمشغلين الجويين...');
     const provRes = await db.query(`
         INSERT INTO providers (company_name, iata_code, license_number, city, address, phone, email, status)
         VALUES 
@@ -39,7 +36,6 @@ async function seedBulkData() {
     // ==========================================
     // 3. أسطول الطائرات المسجلة (16 طائرة نفاثة)
     // ==========================================
-    console.log('🛫 جاري إضافة أسطول الطائرات وسعتها المقعدية...');
     const airRes = await db.query(`
         INSERT INTO aircrafts (provider_id, registration_code, model_name, economy_seats, business_seats)
         VALUES 
@@ -81,7 +77,6 @@ async function seedBulkData() {
     // ==========================================
     // 4. المستخدمون (مدير نظام، مسؤولو الشركات، مسافرون)
     // ==========================================
-    console.log('👥 جاري إنشاء حسابات المستخدمين والمسافرين...');
     // أ. مدير النظام العام
     await db.query(`
         INSERT INTO users (name, email, password, phone, role) 
@@ -125,7 +120,6 @@ async function seedBulkData() {
     // 5. جدول الرحلات الجوية الضخمة (60+ رحلة متنوعة)
     // تغطي: المحلي والدولي، الذهاب والعودة، مع نافذة تواريخ متسلسلة لخدمة Price Matrix والشفافية السعرية
     // ==========================================
-    console.log('🗺️ جاري جدولة أكثر من 60 رحلة جوية محلية ودولية متكاملة...');
 
     // قائمة مسارات الطيران الواقعية مع الأسعار الشفافة
     const flightTemplates = [
@@ -250,7 +244,6 @@ async function seedBulkData() {
     // 6. الحجوزات والتذاكر الواقعية (25+ حجز تذكرة)
     // تشمل: مؤكدة، ملغاة، ونزاعات لحالات واقعية
     // ==========================================
-    console.log('🎫 جاري توليد أكثر من 25 حجز تذكرة حقيقية وكشوفات ركاب ونزاعات...');
 
     const statuses = ['confirmed', 'confirmed', 'confirmed', 'confirmed', 'cancelled', 'disputed', 'resolved'];
     const pnrList = [
@@ -314,23 +307,17 @@ async function seedBulkData() {
         }
     }
 
-    console.log('✅ تم الانتهاء بنجاح من ملء قاعدة البيانات بأكثر من:');
-    console.log('   - 6 شركات طيران معتمدة ومسجلة');
-    console.log('   - 16 طائرة نفاثة متنوعة السعة');
-    console.log('   - 19 مستخدماً (مدير، 6 مسؤولي شركات، 12 مسافراً)');
-    console.log(`   - ${insertedFlights.length} رحلة جوية مجدولة مع الشفافية السعرية التامة`);
-    console.log(`   - ${pnrList.length} حجز تذكرة مع كشوفات الركاب وإدارة النزاعات`);
+    console.log(`Bulk seed completed: ${insertedFlights.length} flights, ${pnrList.length} bookings.`);
 }
 
 // تنفيذ البذر مباشرة عند استدعاء السكريبت
 if (require.main === module) {
     seedBulkData()
         .then(() => {
-            console.log('✨ جاهز تماماً!');
             process.exit(0);
         })
         .catch(err => {
-            console.error('❌ خطأ أثناء ملء البيانات:', err);
+            console.error('Seed error:', err);
             process.exit(1);
         });
 }

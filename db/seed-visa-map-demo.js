@@ -6,12 +6,10 @@ const path = require('path');
 const db = require('../db');
 
 async function runVisaGuardMigration() {
-  console.log('🚀 بدء تنفيذ ترحيل المطارات وقواعد التأشيرات (Migration 002)...');
   const sqlFile = path.join(__dirname, 'migrations', '002_visa_guard_and_map.sql');
   const sql = fs.readFileSync(sqlFile, 'utf8');
 
   await db.query(sql);
-  console.log('✅ تم تنفيذ ترحيل جداول المطارات وقواعد التأشيرات وتحديث الأعمدة بنجاح.');
 
   // الحصول على معرفات شركات الطيران
   const providersRes = await db.query('SELECT id, iata_code FROM providers');
@@ -28,8 +26,6 @@ async function runVisaGuardMigration() {
   // جلب الطائرات
   const aircraftRes = await db.query('SELECT id, provider_id FROM aircrafts LIMIT 10');
   const defaultAircraftId = aircraftRes.rows[0]?.id || null;
-
-  console.log('✈️ جاري حقن الرحلات التنافسية التجريبية (Demo-Ready Scenarios)...');
 
   // قائمة الرحلات المحددة بدقة في السيناريوهات المطلوبة
   // 1. MJI -> LHR via FRA (cheaper, Amber ATV Warning)
@@ -321,8 +317,6 @@ async function runVisaGuardMigration() {
     UPDATE users SET passport_country = 'LY' WHERE passport_country IS NULL;
     UPDATE users SET passport_expiry = CURRENT_DATE + INTERVAL '3 years' WHERE email = 'client@roya.com' AND passport_expiry IS NULL;
   `);
-
-  console.log('🎉 اكتمل حقن سيناريوهات التأشيرات والخريطة التجريبية بنجاح.');
 }
 
 if (require.main === module) {

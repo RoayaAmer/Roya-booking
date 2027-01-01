@@ -3,25 +3,20 @@
 
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 
 const pool = new Pool({
     connectionString: process.env.DATABASE_URL || 'postgres://postgres:Rudwan2003@127.0.0.1:5432/travel_booking_db',
 });
 
-pool.on('connect', () => {
-    console.log('Connected to the database');
-});
-
 pool.on('error', (err) => {
-    console.error('Unexpected database error on idle client', err);
+    console.error('Unexpected database error:', err);
     process.exit(-1);
 });
 
 async function initDb() {
     const client = await pool.connect();
     try {
-        console.log(' جاري التحقق من بنية وتحديث جداول قاعدة البيانات...');
 
         await client.query(`
             CREATE TABLE IF NOT EXISTS providers (
@@ -141,7 +136,6 @@ async function initDb() {
         // التحقق من وجود بيانات
         const countRes = await client.query('SELECT COUNT(*) FROM providers');
         if (parseInt(countRes.rows[0].count) === 0) {
-            console.log(' جاري إضافة شركات الطيران، أسطول الطائرات، والرحلات الجوية الأولية...');
             const defaultPassword = await bcrypt.hash('password123', 10);
 
             // 1. إضافة شركات الطيران (Airlines)
@@ -253,12 +247,10 @@ async function initDb() {
             const runVisaMigration = require('./db/seed-visa-map-demo');
             await runVisaMigration();
         } catch (migErr) {
-            console.warn('تنبيه أثناء تشغيل ترحيل التأشيرات:', migErr.message);
+            console.error('Visa migration error:', migErr.message);
         }
-
-        console.log(' تم تحديث وتجهيز بنية قاعدة البيانات بنجاح.');
     } catch (err) {
-        console.error(' خطأ في تهيئة قاعدة البيانات:', err);
+        console.error('Database initialization error:', err);
     } finally {
         client.release();
     }
