@@ -51,13 +51,56 @@
 
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                 <div class="form-group">
-                    <label for="origin_airport">مطار الإقلاع (من):</label>
-                    <input type="text" id="origin_airport" name="origin_airport" class="form-control" placeholder="مثال: مطار معيتيقة الدولي (MJI)" required>
+                    <label for="origin_iata">مطار الإقلاع (من):</label>
+                    <select id="origin_iata" name="origin_iata" class="form-control" required>
+                        <option value="">-- اختر مطار الإقلاع --</option>
+                        <% airports.forEach(function(apt) { %>
+                            <option value="<%= apt.iata_code %>" <%= apt.iata_code === 'MJI' ? 'selected' : '' %>>
+                                <%= apt.city_name %> — <%= apt.airport_name %> (<%= apt.iata_code %>)
+                            </option>
+                        <% }); %>
+                    </select>
                 </div>
 
                 <div class="form-group">
-                    <label for="destination_airport">مطار الوصول (إلى):</label>
-                    <input type="text" id="destination_airport" name="destination_airport" class="form-control" placeholder="مثال: مطار القاهرة الدولي (CAI)" required>
+                    <label for="destination_iata">مطار الوصول (إلى):</label>
+                    <select id="destination_iata" name="destination_iata" class="form-control" required>
+                        <option value="">-- اختر مطار الوصول --</option>
+                        <% airports.forEach(function(apt) { %>
+                            <option value="<%= apt.iata_code %>" <%= apt.iata_code === 'LHR' ? 'selected' : '' %>>
+                                <%= apt.city_name %> — <%= apt.airport_name %> (<%= apt.iata_code %>)
+                            </option>
+                        <% }); %>
+                    </select>
+                </div>
+            </div>
+
+            <!-- إعدادات الترانزيت والعبور (Transit Configuration) -->
+            <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 12px; margin: 4px 0;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="transit_iata">محطة الترانزيت / التوقف (اختياري):</label>
+                    <select id="transit_iata" name="transit_iata" class="form-control" onchange="toggleTransitDetails()">
+                        <option value="">رحلة مباشرة (بدون ترانزيت)</option>
+                        <% airports.forEach(function(apt) { %>
+                            <option value="<%= apt.iata_code %>">
+                                ترانزيت عبر: <%= apt.city_name %> — <%= apt.airport_name %> (<%= apt.iata_code %> | <%= apt.country_name %>)
+                            </option>
+                        <% }); %>
+                    </select>
+                </div>
+
+                <div id="transitDetailsBox" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="layover_hours">مدة التوقف في الترانزيت (بالساعات):</label>
+                        <input type="number" step="0.5" min="0.5" max="72" id="layover_hours" name="layover_hours" class="form-control" value="3.5">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: bold; color: #92400e; margin-top: 18px;">
+                            <input type="checkbox" id="is_self_transfer" name="is_self_transfer" style="width: 17px; height: 17px;">
+                            <span>ترانزيت ذاتي (إعادة شحن الأمتعة عبر الجوازات)</span>
+                        </label>
+                    </div>
                 </div>
             </div>
 
@@ -154,6 +197,17 @@
         if (eco) ecoSeatsInput.value = eco;
         if (biz) bizSeatsInput.value = biz;
     });
+
+    function toggleTransitDetails() {
+        const transitSelect = document.getElementById('transit_iata');
+        const box = document.getElementById('transitDetailsBox');
+        if (transitSelect.value && transitSelect.value.trim() !== '') {
+            box.style.display = 'grid';
+        } else {
+            box.style.display = 'none';
+            document.getElementById('is_self_transfer').checked = false;
+        }
+    }
 </script>
 
 <%- include('../partials/footer') %>

@@ -25,4 +25,9 @@ router.post('/bookings/update-status/:id', AdminController.updateBookingStatus);
 router.get('/providers', AdminController.showProviders);
 router.post('/providers/toggle-status/:id', AdminController.toggleProviderStatus);
 
+// إدارة قواعد تأشيرات العبور والترانزيت (Visa Rules)
+router.get('/visa-rules', AdminController.showVisaRules);
+router.post('/visa-rules/save', AdminController.saveVisaRule);
+router.post('/visa-rules/delete/:id', AdminController.deleteVisaRule);
+
 module.exports = router;

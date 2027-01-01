@@ -5,6 +5,7 @@ const ProviderModel = require('../models/provider.model');
 const AircraftModel = require('../models/aircraft.model');
 const FlightModel = require('../models/flight.model');
 const PassengerModel = require('../models/passenger.model');
+const AirportModel = require('../models/airport.model');
 
 const ProviderController = {
   // 1. لوحة تحكم شركة الطيران (مؤشرات سريعة + ويدجات + أحدث الرحلات)
@@ -169,9 +170,13 @@ const ProviderController = {
   // صفحة نموذج جدولة رحلة جوية جديدة
   async showAddFlightPage(req, res) {
     try {
-      const aircrafts = await AircraftModel.getByProvider(req.session.user.provider_id);
+      const [aircrafts, airports] = await Promise.all([
+        AircraftModel.getByProvider(req.session.user.provider_id),
+        AirportModel.getAll()
+      ]);
       res.render('provider/add-trip', {
         aircrafts,
+        airports,
         title: 'جدولة رحلة جوية جديدة'
       });
     } catch (err) {
@@ -181,14 +186,19 @@ const ProviderController = {
     }
   },
 
-  // حفظ وجدولة الرحلة الجوية (ذهاب فقط أو ذهاب وعودة كمسارين مستقلين)
+  // حفظ وجدولة الرحلة الجوية (ذهاب فقط أو ذهاب وعودة كمسارين مستقلين مع دعم الترانزيت)
   async addFlight(req, res) {
     const {
       flight_number,
       trip_type,
       aircraft_id,
+      origin_iata,
+      destination_iata,
       origin_airport,
       destination_airport,
+      transit_iata,
+      layover_hours,
+      is_self_transfer,
       departure_time,
       arrival_time,
       return_flight_number,
@@ -204,8 +214,8 @@ const ProviderController = {
 
     if (
       !flight_number ||
-      !origin_airport ||
-      !destination_airport ||
+      (!origin_iata && !origin_airport) ||
+      (!destination_iata && !destination_airport) ||
       !departure_time ||
       !arrival_time ||
       !economy_price
@@ -215,6 +225,32 @@ const ProviderController = {
     }
 
     try {
+      const [origRow, destRow] = await Promise.all([
+        origin_iata ? AirportModel.findByCode(origin_iata) : null,
+        destination_iata ? AirportModel.findByCode(destination_iata) : null
+      ]);
+
+      const cleanOrigIata = origRow ? origRow.iata_code : (origin_iata ? origin_iata.trim().toUpperCase() : null);
+      const cleanDestIata = destRow ? destRow.iata_code : (destination_iata ? destination_iata.trim().toUpperCase() : null);
+      const cleanTransitIata = transit_iata && transit_iata.trim() !== '' ? transit_iata.trim().toUpperCase() : null;
+
+      if (cleanOrigIata && cleanDestIata && cleanOrigIata === cleanDestIata) {
+        req.session.errorMsg = 'لا يمكن أن يكون مطار الإقلاع ومطار الوصول متطابقين.';
+        return res.redirect('/provider/add-trip');
+      }
+
+      if (cleanTransitIata && (cleanTransitIata === cleanOrigIata || cleanTransitIata === cleanDestIata)) {
+        req.session.errorMsg = 'لا يمكن أن تكون محطة الترانزيت نفس مطار الإقلاع أو الوصول.';
+        return res.redirect('/provider/add-trip');
+      }
+
+      const resolvedOriginName = origRow
+        ? `${origRow.airport_name} - ${origRow.city_name} (${origRow.iata_code})`
+        : origin_airport.trim();
+      const resolvedDestName = destRow
+        ? `${destRow.airport_name} - ${destRow.city_name} (${destRow.iata_code})`
+        : destination_airport.trim();
+
       const ecoSeats = parseInt(economy_seats) || 120;
       const bizSeats = parseInt(business_seats) || 16;
       const ecoPrice = parseFloat(economy_price);
@@ -222,14 +258,21 @@ const ProviderController = {
       const baggage = baggage_allowance
         ? baggage_allowance.trim()
         : '30 كجم مسجل + 7 كجم حقيبة يد';
+      const resolvedLayover = cleanTransitIata ? (parseFloat(layover_hours) || 2.5) : 0;
+      const resolvedSelfTransfer = cleanTransitIata ? (is_self_transfer === 'on' || is_self_transfer === 'true') : false;
 
       // 1. إدراج رحلة الذهاب الأساسية
       await FlightModel.create({
         provider_id: providerId,
         aircraft_id,
         flight_number,
-        origin_airport,
-        destination_airport,
+        origin_airport: resolvedOriginName,
+        destination_airport: resolvedDestName,
+        origin_iata: cleanOrigIata,
+        destination_iata: cleanDestIata,
+        transit_iata: cleanTransitIata,
+        layover_hours: resolvedLayover,
+        is_self_transfer: resolvedSelfTransfer,
         departure_time,
         arrival_time,
         economy_price: ecoPrice,
@@ -249,8 +292,13 @@ const ProviderController = {
           provider_id: providerId,
           aircraft_id,
           flight_number: retNum,
-          origin_airport: destination_airport,
-          destination_airport: origin_airport,
+          origin_airport: resolvedDestName,
+          destination_airport: resolvedOriginName,
+          origin_iata: cleanDestIata,
+          destination_iata: cleanOrigIata,
+          transit_iata: cleanTransitIata,
+          layover_hours: resolvedLayover,
+          is_self_transfer: resolvedSelfTransfer,
           departure_time: return_departure_time,
           arrival_time: return_arrival_time,
           economy_price: ecoPrice,

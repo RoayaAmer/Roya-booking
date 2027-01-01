@@ -4,6 +4,7 @@
 const BookingModel = require('../models/booking.model');
 const ProviderModel = require('../models/provider.model');
 const FlightModel = require('../models/flight.model');
+const VisaRuleModel = require('../models/visaRule.model');
 
 const AdminController = {
   // 1. لوحة القيادة المركزية والمؤشرات السريعة
@@ -235,6 +236,78 @@ const AdminController = {
       console.error('Toggle provider status error:', err);
       req.session.errorMsg = 'تعذر تعديل حالة شركة الطيران.';
       res.redirect('/admin/providers');
+    }
+  },
+
+  // 5. إدارة قواعد تأشيرات العبور وجوازات السفر (Visa Rules)
+  async showVisaRules(req, res) {
+    try {
+      const rules = await VisaRuleModel.getAll();
+      res.render('admin/visa-rules', {
+        rules,
+        title: 'إدارة قواعد تأشيرات العبور'
+      });
+    } catch (err) {
+      console.error('Admin visa rules error:', err);
+      res.status(500).render('error', {
+        message: 'تعذر جلب قواعد التأشيرات حالياً.'
+      });
+    }
+  },
+
+  // إضافة أو تحديث قاعدة تأشيرة
+  async saveVisaRule(req, res) {
+    const {
+      passport_country,
+      transit_country,
+      requires_airside_visa,
+      requires_landside_visa,
+      max_visa_free_hours,
+      exemption_visas,
+      min_passport_validity_months,
+      advisory_note
+    } = req.body;
+
+    if (!passport_country || !transit_country || !advisory_note) {
+      req.session.errorMsg = 'يرجى إدخال دولة الجواز، دولة العبور/الوجهة، والملاحظة الإرشادية.';
+      return res.redirect('/admin/visa-rules');
+    }
+
+    try {
+      const exemptionsList = exemption_visas
+        ? (Array.isArray(exemption_visas) ? exemption_visas : [exemption_visas])
+        : [];
+
+      await VisaRuleModel.upsert({
+        passport_country,
+        transit_country,
+        requires_airside_visa: requires_airside_visa === 'on' || requires_airside_visa === 'true',
+        requires_landside_visa: requires_landside_visa === 'on' || requires_landside_visa === 'true',
+        max_visa_free_hours,
+        exemption_visas: exemptionsList,
+        min_passport_validity_months,
+        advisory_note
+      });
+
+      req.session.successMsg = `تم حفظ قاعدة التأشيرة (${passport_country.toUpperCase()} -> ${transit_country.toUpperCase()}) بنجاح.`;
+      res.redirect('/admin/visa-rules');
+    } catch (err) {
+      console.error('Save visa rule error:', err);
+      req.session.errorMsg = 'تعذر حفظ قاعدة التأشيرة.';
+      res.redirect('/admin/visa-rules');
+    }
+  },
+
+  // حذف قاعدة تأشيرة
+  async deleteVisaRule(req, res) {
+    try {
+      await VisaRuleModel.delete(req.params.id);
+      req.session.successMsg = 'تم حذف قاعدة التأشيرة بنجاح.';
+      res.redirect('/admin/visa-rules');
+    } catch (err) {
+      console.error('Delete visa rule error:', err);
+      req.session.errorMsg = 'تعذر حذف قاعدة التأشيرة.';
+      res.redirect('/admin/visa-rules');
     }
   }
 };

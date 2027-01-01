@@ -1,0 +1,161 @@
+<%- include('../partials/header') %>
+
+<div class="section-title">
+    <div>
+        <h2>إدارة قواعد تأشيرات العبور وجوازات السفر (Visa Rules)</h2>
+        <p style="font-size: 0.9rem; color: #64748b; font-weight: normal;">
+            تحديد اشتراطات تأشيرة الترانزيت، ساعات العبور المجاني، والتأشيرات المعفية لكل جواز سفر ودولة عبور
+        </p>
+    </div>
+    <a href="/admin" class="btn btn-secondary btn-sm">العودة للوحة القيادة</a>
+</div>
+
+<!-- نموذج إضافة أو تحديث قاعدة تأشيرة (بسيط ومباشر) -->
+<div style="background: white; border: 1px solid #cbd5e1; border-radius: 5px; padding: 18px; margin-bottom: 22px;">
+    <h3 style="font-size: 1.05rem; color: #1e40af; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+        <i class="fa-solid fa-plus-circle"></i> إضافة أو تحديث قاعدة تأشيرة (إدخال جديد يحدّث الموجود لنفس الثنائي تلقائياً)
+    </h3>
+
+    <form action="/admin/visa-rules/save" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+            <div class="form-group" style="margin: 0;">
+                <label for="passport_country">جنسية جواز السفر (ISO-2):</label>
+                <select id="passport_country" name="passport_country" class="form-control" required>
+                    <option value="LY">🇱🇾 ليبيا (LY)</option>
+                    <option value="TN">🇹🇳 تونس (TN)</option>
+                    <option value="TR">🇹🇷 تركيا (TR)</option>
+                    <option value="GB">🇬🇧 بريطانيا (GB)</option>
+                    <option value="EG">🇪🇬 مصر (EG)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin: 0;">
+                <label for="transit_country">دولة العبور / الوجهة (ISO-2):</label>
+                <select id="transit_country" name="transit_country" class="form-control" required>
+                    <option value="DE">🇩🇪 ألمانيا (DE - FRA)</option>
+                    <option value="FR">🇫🇷 فرنسا (FR - CDG)</option>
+                    <option value="TR">🇹🇷 تركيا (TR - IST)</option>
+                    <option value="IT">🇮🇹 إيطاليا (IT - FCO)</option>
+                    <option value="GB">🇬🇧 بريطانيا (GB - LHR)</option>
+                    <option value="AE">🇦🇪 الإمارات (AE - DXB)</option>
+                    <option value="EG">🇪🇬 مصر (EG - CAI/HBE)</option>
+                    <option value="TN">🇹🇳 تونس (TN - TUN)</option>
+                    <option value="US">🇺🇸 أمريكا (US - JFK)</option>
+                    <option value="CA">🇨🇦 كندا (CA - YYZ)</option>
+                    <option value="JO">🇯🇴 الأردن (JO - AMM)</option>
+                    <option value="SA">🇸🇦 السعودية (SA - JED)</option>
+                    <option value="LY">🇱🇾 ليبيا (LY - MJI/BEN)</option>
+                </select>
+            </div>
+
+            <div class="form-group" style="margin: 0;">
+                <label for="max_visa_free_hours">أقصى ساعات عبور بدون تأشيرة:</label>
+                <input type="number" id="max_visa_free_hours" name="max_visa_free_hours" class="form-control" value="24" min="0" max="240" required>
+            </div>
+
+            <div class="form-group" style="margin: 0;">
+                <label for="min_passport_validity_months">أقل صلاحية جواز (بالأشهر):</label>
+                <input type="number" id="min_passport_validity_months" name="min_passport_validity_months" class="form-control" value="6" min="1" max="24" required>
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 18px; background: #f8fafc; padding: 10px 14px; border-radius: 4px; border: 1px solid #e2e8f0;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; color: #92400e;">
+                <input type="checkbox" name="requires_airside_visa" style="width: 16px; height: 16px;">
+                <span>يتطلب تأشيرة عبور مطار (Airside ATV)</span>
+            </label>
+
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; font-weight: bold; font-size: 0.85rem; color: #334155;">
+                <input type="checkbox" name="requires_landside_visa" checked style="width: 16px; height: 16px;">
+                <span>يتطلب تأشيرة دخول/جوازات (للترانزيت الذاتي)</span>
+            </label>
+
+            <div style="display: flex; align-items: center; gap: 10px; font-size: 0.85rem;">
+                <strong style="color: #065f46;">التأشيرات المعفية:</strong>
+                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                    <input type="checkbox" name="exemption_visas" value="SCHENGEN"> شنغن
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                    <input type="checkbox" name="exemption_visas" value="US"> أمريكا
+                </label>
+                <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer;">
+                    <input type="checkbox" name="exemption_visas" value="UK"> بريطانيا
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group" style="margin: 0;">
+            <label for="advisory_note">النص الإرشادي للمسافر:</label>
+            <input type="text" id="advisory_note" name="advisory_note" class="form-control" placeholder="مثال: تتطلب ألمانيا تأشيرة عبور مطار (ATV) لحاملي الجواز الليبي ما لم يحملوا تأشيرة شنغن سارية." required>
+        </div>
+
+        <div>
+            <button type="submit" class="btn btn-primary btn-sm" style="padding: 8px 18px; font-weight: bold;">
+                <i class="fa-solid fa-save"></i> حفظ القاعدة
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- جدول قواعد التأشيرات المسجلة -->
+<div class="table-wrapper">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>الجواز</th>
+                <th>دولة العبور</th>
+                <th>تأشيرة مطار (Airside)</th>
+                <th>تأشيرة دخول (Landside)</th>
+                <th>حد الترانزيت</th>
+                <th>التأشيرات المعفية</th>
+                <th>صلاحية الجواز</th>
+                <th>الملاحظة الإرشادية</th>
+                <th>حذف</th>
+            </tr>
+        </thead>
+        <tbody>
+            <% if (rules.length === 0) { %>
+                <tr>
+                    <td colspan="9" style="text-align: center; padding: 20px; color: #64748b;">لا توجد قواعد تأشيرات مسجلة.</td>
+                </tr>
+            <% } %>
+            <% rules.forEach(function(r) { %>
+                <tr>
+                    <td><strong style="font-family: monospace; color: #1e40af;"><%= r.passport_country %></strong></td>
+                    <td><strong style="font-family: monospace; color: #0f172a;"><%= r.transit_country %></strong></td>
+                    <td>
+                        <% if (r.requires_airside_visa) { %>
+                            <span class="badge badge-disputed">مطلوبة</span>
+                        <% } else { %>
+                            <span class="badge badge-active">غير مطلوبة</span>
+                        <% } %>
+                    </td>
+                    <td>
+                        <% if (r.requires_landside_visa) { %>
+                            <span class="badge badge-disputed">مطلوبة</span>
+                        <% } else { %>
+                            <span class="badge badge-active">بدون تأشيرة</span>
+                        <% } %>
+                    </td>
+                    <td><%= r.max_visa_free_hours %> ساعة</td>
+                    <td>
+                        <% if (r.exemption_visas && r.exemption_visas.length > 0) { %>
+                            <code><%= r.exemption_visas.join(', ') %></code>
+                        <% } else { %>
+                            <span style="color: #94a3b8;">-</span>
+                        <% } %>
+                    </td>
+                    <td><%= r.min_passport_validity_months %> شهور</td>
+                    <td style="max-width: 280px; font-size: 0.8rem; color: #475569;"><%= r.advisory_note %></td>
+                    <td>
+                        <form action="/admin/visa-rules/delete/<%= r.id %>" method="POST" onsubmit="return confirm('هل أنت متأكد من حذف هذه القاعدة؟');">
+                            <button type="submit" class="btn btn-danger btn-sm" style="padding: 3px 8px; font-size: 0.78rem;">حذف</button>
+                        </form>
+                    </td>
+                </tr>
+            <% }); %>
+        </tbody>
+    </table>
+</div>
+
+<%- include('../partials/footer') %>
