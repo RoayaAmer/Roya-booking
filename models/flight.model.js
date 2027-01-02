@@ -51,28 +51,32 @@ const FlightModel = {
       FROM flights f 
       JOIN providers p ON f.provider_id = p.id 
       LEFT JOIN aircrafts a ON f.aircraft_id = a.id
-      LEFT JOIN airports orig ON (f.origin_iata = orig.iata_code OR f.origin_airport ILIKE '%' || orig.iata_code || '%')
-      LEFT JOIN airports dest ON (f.destination_iata = dest.iata_code OR f.destination_airport ILIKE '%' || dest.iata_code || '%')
+      LEFT JOIN airports orig ON orig.iata_code = COALESCE(f.origin_iata, substring(f.origin_airport FROM '\\(([A-Z]{3})\\)'))
+      LEFT JOIN airports dest ON dest.iata_code = COALESCE(f.destination_iata, substring(f.destination_airport FROM '\\(([A-Z]{3})\\)'))
       LEFT JOIN airports trans ON f.transit_iata = trans.iata_code
       LEFT JOIN visa_rules vr_trans ON vr_trans.passport_country = $1 AND vr_trans.transit_country = trans.country_code
       LEFT JOIN visa_rules vr_dest ON vr_dest.passport_country = $1 AND vr_dest.transit_country = dest.country_code
       WHERE f.status = 'active' AND f.departure_time >= NOW()
     `;
     const params = [passport];
+    const hasOrigin = Boolean(origin && origin.trim() !== '');
+    const hasDest = Boolean(destination && destination.trim() !== '');
+    const hasDate = Boolean(date && date.trim() !== '');
+    const hasProv = Boolean(provider_id && String(provider_id).trim() !== '');
 
-    if (origin && origin.trim() !== '') {
+    if (hasOrigin) {
       params.push(`%${origin.trim()}%`);
       const pIdx = params.length;
       query += ` AND (f.origin_airport ILIKE $${pIdx} OR orig.iata_code ILIKE $${pIdx} OR orig.city_name ILIKE $${pIdx})`;
     }
-    if (destination && destination.trim() !== '') {
+    if (hasDest) {
       params.push(`%${destination.trim()}%`);
       const pIdx = params.length;
       query += ` AND (f.destination_airport ILIKE $${pIdx} OR dest.iata_code ILIKE $${pIdx} OR dest.city_name ILIKE $${pIdx})`;
     }
 
     // شرط نافذة الـ 7 أيام (+/- 3 أيام) باستخدام BETWEEN
-    if (date && date.trim() !== '') {
+    if (hasDate) {
       const target = new Date(date.trim());
       if (!isNaN(target.getTime())) {
         const start = new Date(target);
@@ -90,14 +94,24 @@ const FlightModel = {
 
         query += ` AND DATE(f.departure_time) BETWEEN $${pStart} AND $${pEnd}`;
       }
+    } else if (hasOrigin || hasDest || hasProv) {
+      // عند البحث دون تحديد تاريخ، نعرض الأيام الـ 7 القادمة بما يطابق مصفوفة الأسعار
+      query += ` AND DATE(f.departure_time) <= CURRENT_DATE + INTERVAL '6 days'`;
+    } else {
+      // العرض الافتراضي للصفحة الرئيسية بدون فلاتر: أقرب يومين مع حد 40 رحلة للسرعة القصوى
+      query += ` AND DATE(f.departure_time) <= CURRENT_DATE + INTERVAL '2 days'`;
     }
 
-    if (provider_id && String(provider_id).trim() !== '') {
+    if (hasProv) {
       params.push(parseInt(provider_id));
       query += ` AND f.provider_id = $${params.length}`;
     }
 
     query += ' ORDER BY f.departure_time ASC';
+
+    if (!hasOrigin && !hasDest && !hasDate && !hasProv) {
+      query += ' LIMIT 40';
+    }
 
     const result = await db.query(query, params);
 

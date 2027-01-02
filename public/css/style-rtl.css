@@ -300,6 +300,9 @@ body {
     border-radius: 5px;
     padding: 8px 12px;
     margin-bottom: 20px;
+    position: relative;
+    z-index: 40;
+    overflow: visible;
 }
 
 .search-form-flex {
@@ -318,6 +321,8 @@ body {
     border-radius: 4px;
     padding: 3px 8px;
     flex: 1 1 140px;
+    position: relative;
+    overflow: visible;
 }
 
 .search-field-item label {
@@ -460,8 +465,41 @@ body {
 .trips-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-    gap: 18px;
+    gap: 16px;
     margin-bottom: 30px;
+    max-height: 1120px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    align-content: start;
+    scrollbar-width: thin;
+    scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.trips-grid::-webkit-scrollbar {
+    width: 8px;
+}
+
+.trips-grid::-webkit-scrollbar-track {
+    background: #e2e8f0;
+    border-radius: 4px;
+}
+
+.trips-grid::-webkit-scrollbar-thumb {
+    background: #94a3b8;
+    border-radius: 4px;
+}
+
+.trips-grid::-webkit-scrollbar-thumb:hover {
+    background: #64748b;
+}
+
+.roundtrip-container .trips-grid {
+    max-height: 760px;
+    margin-bottom: 10px;
 }
 
 .trip-card {
@@ -1787,6 +1825,11 @@ html, body {
         width: 100%;
     }
 
+    .trips-grid {
+        padding: 10px;
+        max-height: 820px;
+    }
+
     .trip-actions {
         flex-direction: column;
         gap: 6px;
@@ -1839,5 +1882,161 @@ html, body {
 
     .stat-card {
         padding: 12px;
+    }
+}
+
+
+/* ==========================================================================
+   القائمة المنسدلة الذكية القابلة للبحث للمدن والمطارات (Smart Searchable Select)
+   ========================================================================== */
+.smart-select-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+.smart-select-input {
+    padding-left: 44px !important;
+    cursor: text;
+    text-overflow: ellipsis;
+}
+
+.smart-select-caret {
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748b;
+    font-size: 0.75rem;
+    background: transparent;
+    border: none;
+    width: 20px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+}
+
+.smart-select-caret:hover {
+    color: #1e40af;
+}
+
+.smart-select-clear {
+    position: absolute;
+    left: 26px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: #e2e8f0;
+    color: #475569;
+    border: none;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    font-size: 0.8rem;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    z-index: 2;
+}
+
+.smart-select-clear:hover {
+    background: #cbd5e1;
+    color: #0f172a;
+}
+
+.smart-select-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: -8px;
+    width: 310px;
+    max-width: 88vw;
+    max-height: 260px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    box-shadow: 0 14px 30px -6px rgba(15, 23, 42, 0.25);
+    z-index: 9999;
+}
+
+.smart-select-dropdown.is-open {
+    display: block;
+}
+
+.smart-select-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: background 0.15s ease;
+}
+
+.smart-select-option:last-child {
+    border-bottom: none;
+}
+
+.smart-select-option:hover,
+.smart-select-option.is-active {
+    background: #eff6ff;
+}
+
+.smart-select-option.is-selected {
+    background: #dbeafe;
+}
+
+.smart-select-all {
+    color: #1e40af;
+    font-weight: 700;
+    background: #f8fafc;
+}
+
+.smart-select-opt-main {
+    display: flex;
+    flex-direction: column;
+    text-align: right;
+}
+
+.smart-select-opt-main strong {
+    color: #0f172a;
+    font-size: 0.88rem;
+}
+
+.smart-select-opt-main small {
+    color: #64748b;
+    font-size: 0.76rem;
+}
+
+.smart-select-iata {
+    background: #e0f2fe;
+    color: #0369a1;
+    font-family: monospace;
+    font-weight: 700;
+    font-size: 0.78rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    flex-shrink: 0;
+}
+
+.smart-select-empty {
+    padding: 14px 12px;
+    text-align: center;
+    color: #64748b;
+    font-size: 0.84rem;
+}
+
+@media (max-width: 768px) {
+    .smart-select-dropdown {
+        min-width: 100%;
     }
 }

@@ -22,16 +22,32 @@
             </select>
         </div>
 
-        <!-- مطار الإقلاع -->
+        <!-- مطار الإقلاع (قائمة قابلة للبحث) -->
         <div class="search-field-item">
-            <label for="origin">من:</label>
-            <input type="text" id="origin" name="origin" class="form-control" placeholder="مدينة / مطار الإقلاع (مثال: MJI)" value="<%= search.origin || '' %>">
+            <label for="originSearchInput">من:</label>
+            <div class="smart-select-wrap" id="originSelectWrap">
+                <input type="hidden" id="origin" name="origin" value="<%= search.origin || '' %>">
+                <input type="text" id="originSearchInput" class="form-control smart-select-input"
+                       placeholder="ابحث أو اختر مدينة الإقلاع..." autocomplete="off"
+                       aria-autocomplete="list" aria-controls="originDropdown">
+                <button type="button" class="smart-select-clear" id="originClearBtn" title="مسح الاختيار" style="display: none;">&times;</button>
+                <button type="button" class="smart-select-caret" id="originCaretBtn" title="عرض القائمة"><i class="fa-solid fa-chevron-down"></i></button>
+                <div class="smart-select-dropdown" id="originDropdown" role="listbox" style="display: none;"></div>
+            </div>
         </div>
 
-        <!-- مطار الوصول -->
+        <!-- مطار الوصول (قائمة قابلة للبحث) -->
         <div class="search-field-item">
-            <label for="destination">إلى:</label>
-            <input type="text" id="destination" name="destination" class="form-control" placeholder="مدينة / مطار الوجهة (مثال: LHR)" value="<%= search.destination || '' %>">
+            <label for="destinationSearchInput">إلى:</label>
+            <div class="smart-select-wrap" id="destinationSelectWrap">
+                <input type="hidden" id="destination" name="destination" value="<%= search.destination || '' %>">
+                <input type="text" id="destinationSearchInput" class="form-control smart-select-input"
+                       placeholder="ابحث أو اختر مدينة الوجهة..." autocomplete="off"
+                       aria-autocomplete="list" aria-controls="destinationDropdown">
+                <button type="button" class="smart-select-clear" id="destinationClearBtn" title="مسح الاختيار" style="display: none;">&times;</button>
+                <button type="button" class="smart-select-caret" id="destinationCaretBtn" title="عرض القائمة"><i class="fa-solid fa-chevron-down"></i></button>
+                <div class="smart-select-dropdown" id="destinationDropdown" role="listbox" style="display: none;"></div>
+            </div>
         </div>
 
         <!-- روزنامة تاريخ الذهاب (مع منع اختيار تواريخ ماضية) -->
@@ -314,10 +330,10 @@
                             const vGuard = f.visa_guard || {};
                         %>
                         <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="outbound-card-<%= f.id %>" 
+                             data-flight-id="<%= f.id %>"
                              data-flight-date="<%= fDateStr %>"
                              data-price="<%= f.total_final_price || f.economy_price %>"
-                             data-time="<%= new Date(f.departure_time).getTime() %>"
-                             data-flight-raw="<%= JSON.stringify(f).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
+                             data-time="<%= new Date(f.departure_time).getTime() %>">
                             <div>
                                 <% if (vGuard.status === 'DANGER') { %>
                                     <div class="visa-compliance-alert danger-banner">
@@ -418,10 +434,10 @@
                                 </div>
 
                                 <div class="trip-actions" style="margin-top: 8px;">
-                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetailsById(<%= f.id %>)">
                                         التفاصيل
                                     </button>
-                                    <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(f).replace(/</g, "\\u003c") %>)'>
+                                    <button type="button" class="btn btn-outline-map btn-sm" onclick="viewFlightRouteOnMapById(<%= f.id %>)">
                                         <i class="fa-solid fa-earth-americas"></i> الخريطة
                                     </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
@@ -467,10 +483,10 @@
                             const vGuard = f.visa_guard || {};
                         %>
                         <div class="trip-card <%= idx === 0 ? 'selected' : '' %>" id="return-card-<%= f.id %>" 
+                             data-flight-id="<%= f.id %>"
                              data-flight-date="<%= fDateStr %>"
                              data-price="<%= f.total_final_price || f.economy_price %>"
-                             data-time="<%= new Date(f.departure_time).getTime() %>"
-                             data-flight-raw="<%= JSON.stringify(f).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
+                             data-time="<%= new Date(f.departure_time).getTime() %>">
                             <div>
                                 <% if (vGuard.status === 'DANGER') { %>
                                     <div class="visa-compliance-alert danger-banner">
@@ -569,10 +585,10 @@
                                 </div>
 
                                 <div class="trip-actions" style="margin-top: 8px;">
-                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(f) %>)">
+                                    <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetailsById(<%= f.id %>)">
                                         التفاصيل
                                     </button>
-                                    <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(f).replace(/</g, "\\u003c") %>)'>
+                                    <button type="button" class="btn btn-outline-map btn-sm" onclick="viewFlightRouteOnMapById(<%= f.id %>)">
                                         <i class="fa-solid fa-earth-americas"></i> الخريطة
                                     </button>
                                     <label class="btn btn-primary btn-sm" style="margin: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px;">
@@ -632,10 +648,10 @@
                     const vGuard = flight.visa_guard || {};
                 %>
                 <div class="trip-card" 
+                     data-flight-id="<%= flight.id %>"
                      data-flight-date="<%= fDateStr %>"
                      data-price="<%= flight.total_final_price || flight.economy_price %>"
-                     data-time="<%= new Date(flight.departure_time).getTime() %>"
-                     data-flight-raw="<%= JSON.stringify(flight).replace(/"/g, '&quot;').replace(/</g, '\\u003c') %>">
+                     data-time="<%= new Date(flight.departure_time).getTime() %>">
                     <div>
                         <% if (vGuard.status === 'DANGER') { %>
                             <div class="visa-compliance-alert danger-banner">
@@ -742,14 +758,14 @@
                         </div>
 
                         <div class="trip-actions" style="margin-top: 8px;">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetails(<%= JSON.stringify(flight) %>)">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="openFlightDetailsById(<%= flight.id %>)">
                                 تفاصيل الرحلة
                             </button>
-                            <button type="button" class="btn btn-outline-map btn-sm" onclick='viewFlightRouteOnMap(<%- JSON.stringify(flight).replace(/</g, "\\u003c") %>)'>
+                            <button type="button" class="btn btn-outline-map btn-sm" onclick="viewFlightRouteOnMapById(<%= flight.id %>)">
                                 <i class="fa-solid fa-earth-americas"></i> الخريطة
                             </button>
                             <% if (vGuard.status === 'WARNING' || vGuard.status === 'DANGER') { %>
-                                <button type="button" class="btn btn-primary btn-sm" onclick='promptVisaWarningBeforeBooking(<%= flight.id %>, <%- JSON.stringify(vGuard).replace(/</g, "\\u003c") %>)'>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="promptVisaWarningById(<%= flight.id %>)">
                                     حجز التذكرة
                                 </button>
                             <% } else { %>
@@ -852,9 +868,278 @@
 </div>
 
 <script>
-    // إتاحة بيانات الرحلات لكافة وظائف الجافاسكربت بأمان
-    window.PAGE_FLIGHTS_DATA = <%- JSON.stringify(flights).replace(/</g, '\\u003c') %>;
+    // إتاحة بيانات الرحلات والمطارات لكافة وظائف الجافاسكربت بأمان (مرة واحدة فقط في الصفحة)
+    window.PAGE_FLIGHTS_DATA = <%- JSON.stringify(isRoundTrip ? [...outboundFlights, ...returnFlights] : flights).replace(/</g, '\\u003c') %>;
+    window.FLIGHTS_BY_ID = {};
+    (window.PAGE_FLIGHTS_DATA || []).forEach(f => { window.FLIGHTS_BY_ID[String(f.id)] = f; });
+    window.AIRPORTS_LIST = <%- JSON.stringify(typeof airports !== "undefined" ? airports : []).replace(/</g, '\\u003c') %>;
     window.CURRENT_MATRIX_DATE = '<%= (typeof search !== "undefined" && search.departure_date) ? search.departure_date : "all" %>';
+
+    function openFlightDetailsById(id) {
+        const flight = window.FLIGHTS_BY_ID[String(id)];
+        if (flight) openFlightDetails(flight);
+    }
+
+    function viewFlightRouteOnMapById(id) {
+        const flight = window.FLIGHTS_BY_ID[String(id)];
+        if (flight && typeof viewFlightRouteOnMap === 'function') viewFlightRouteOnMap(flight);
+    }
+
+    function promptVisaWarningById(id) {
+        const flight = window.FLIGHTS_BY_ID[String(id)];
+        if (flight && typeof promptVisaWarningBeforeBooking === 'function') {
+            promptVisaWarningBeforeBooking(flight.id, flight.visa_guard || {});
+        } else {
+            window.location.href = `/book/${id}`;
+        }
+    }
+
+    // تطبيع النصوص العربية والإنجليزية للبحث الذكي في قائمة المدن والمطارات
+    function normalizeSearchText(str) {
+        return String(str || '')
+            .trim()
+            .toLowerCase()
+            .replace(/[أإآ]/g, 'ا')
+            .replace(/ى/g, 'ي')
+            .replace(/ة/g, 'ه')
+            .replace(/[\u064B-\u065F]/g, '');
+    }
+
+    const AIRPORT_EN_ALIASES = {
+        MJI: 'tripoli mitiga', BEN: 'benghazi benina', MRA: 'misrata', SEB: 'sebha',
+        TUN: 'tunis carthage', CAI: 'cairo', HBE: 'alexandria borg el arab',
+        IST: 'istanbul', DXB: 'dubai', FRA: 'frankfurt', FCO: 'rome fiumicino',
+        CDG: 'paris', LHR: 'london heathrow', JFK: 'new york', YYZ: 'toronto',
+        AMM: 'amman', JED: 'jeddah'
+    };
+
+    function formatAirportLabel(apt) {
+        return `${apt.city_name} — ${apt.airport_name} (${apt.iata_code})`;
+    }
+
+    // مكون القائمة المنسدلة الذكية القابلة للبحث (Vanilla JS Floating Scrollable Select)
+    function initSearchableAirportSelect({ wrapId, hiddenId, inputId, dropdownId, clearBtnId, caretBtnId, defaultAllLabel }) {
+        const wrapEl = document.getElementById(wrapId);
+        const hiddenInput = document.getElementById(hiddenId);
+        const searchInput = document.getElementById(inputId);
+        const dropdown = document.getElementById(dropdownId);
+        const clearBtn = document.getElementById(clearBtnId);
+        const caretBtn = document.getElementById(caretBtnId);
+        if (!wrapEl || !hiddenInput || !searchInput || !dropdown) return;
+
+        const airports = (window.AIRPORTS_LIST || []).map(a => ({
+            ...a,
+            _searchKey: normalizeSearchText(
+                `${a.city_name} ${a.airport_name} ${a.country_name} ${a.iata_code} ${AIRPORT_EN_ALIASES[a.iata_code] || ''}`
+            )
+        }));
+
+        let activeIndex = -1;
+        let currentFiltered = [];
+        let isOpen = false;
+
+        function openDropdown() {
+            isOpen = true;
+            dropdown.classList.add('is-open');
+            dropdown.style.display = 'block';
+        }
+
+        function closeDropdown(commitTyped = false) {
+            isOpen = false;
+            dropdown.classList.remove('is-open');
+            dropdown.style.display = 'none';
+            activeIndex = -1;
+
+            if (commitTyped) {
+                const typed = searchInput.value.trim();
+                if (!typed) {
+                    hiddenInput.value = '';
+                } else {
+                    const matched = findAirportByQuery(typed);
+                    if (matched) {
+                        hiddenInput.value = matched.iata_code;
+                        searchInput.value = formatAirportLabel(matched);
+                    } else if (hiddenInput.value) {
+                        const prev = findAirportByQuery(hiddenInput.value);
+                        searchInput.value = prev ? formatAirportLabel(prev) : '';
+                        if (!prev) hiddenInput.value = '';
+                    } else {
+                        searchInput.value = '';
+                    }
+                }
+                syncClearButton();
+            }
+        }
+
+        function findAirportByQuery(val) {
+            if (!val || !val.trim()) return null;
+            const norm = normalizeSearchText(val);
+            return airports.find(a =>
+                a.iata_code.toLowerCase() === norm ||
+                normalizeSearchText(a.city_name) === norm ||
+                normalizeSearchText(formatAirportLabel(a)) === norm
+            ) || airports.find(a => a._searchKey.includes(norm)) || null;
+        }
+
+        function syncClearButton() {
+            if (clearBtn) {
+                clearBtn.style.display = (hiddenInput.value || searchInput.value) ? 'flex' : 'none';
+            }
+        }
+
+        function selectAirport(apt) {
+            if (apt) {
+                hiddenInput.value = apt.iata_code;
+                searchInput.value = formatAirportLabel(apt);
+            } else {
+                hiddenInput.value = '';
+                searchInput.value = '';
+            }
+            closeDropdown(false);
+            syncClearButton();
+        }
+
+        function renderOptions(filterText) {
+            const q = normalizeSearchText(filterText);
+            const matched = q ? airports.filter(a => a._searchKey.includes(q)) : airports;
+            currentFiltered = [null, ...matched];
+
+            dropdown.innerHTML = '';
+
+            const allDiv = document.createElement('div');
+            allDiv.className = 'smart-select-option smart-select-all' + (!hiddenInput.value ? ' is-selected' : '');
+            allDiv.setAttribute('role', 'option');
+            allDiv.innerHTML = `<span><i class="fa-solid fa-globe"></i> ${defaultAllLabel}</span>`;
+            allDiv.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectAirport(null);
+            });
+            dropdown.appendChild(allDiv);
+
+            if (matched.length === 0) {
+                const emptyDiv = document.createElement('div');
+                emptyDiv.className = 'smart-select-empty';
+                emptyDiv.innerText = 'لا توجد مدينة أو مطار مطابق للبحث';
+                dropdown.appendChild(emptyDiv);
+                return;
+            }
+
+            matched.forEach((apt, idx) => {
+                const opt = document.createElement('div');
+                const isSelected = hiddenInput.value && hiddenInput.value.toUpperCase() === apt.iata_code;
+                opt.className = 'smart-select-option' + (isSelected ? ' is-selected' : '') + (activeIndex === idx + 1 ? ' is-active' : '');
+                opt.setAttribute('role', 'option');
+                opt.innerHTML = `
+                    <div class="smart-select-opt-main">
+                        <strong>${apt.city_name}</strong>
+                        <small>${apt.airport_name} · ${apt.country_name}</small>
+                    </div>
+                    <span class="smart-select-iata">${apt.iata_code}</span>
+                `;
+                opt.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectAirport(apt);
+                });
+                dropdown.appendChild(opt);
+            });
+        }
+
+        if (hiddenInput.value) {
+            const initialApt = findAirportByQuery(hiddenInput.value);
+            if (initialApt) {
+                hiddenInput.value = initialApt.iata_code;
+                searchInput.value = formatAirportLabel(initialApt);
+            } else {
+                searchInput.value = hiddenInput.value;
+            }
+        }
+        syncClearButton();
+
+        // منع إغلاق القائمة عند التمرير بالماوس أو سحب شريط التمرير داخلها
+        dropdown.addEventListener('mousedown', (e) => {
+            if (e.target === dropdown) {
+                e.preventDefault();
+            }
+        });
+
+        searchInput.addEventListener('focus', () => {
+            searchInput.select();
+            renderOptions('');
+            openDropdown();
+        });
+
+        searchInput.addEventListener('click', () => {
+            if (!isOpen) {
+                renderOptions('');
+                openDropdown();
+            }
+        });
+
+        searchInput.addEventListener('input', () => {
+            activeIndex = -1;
+            if (!searchInput.value.trim()) {
+                hiddenInput.value = '';
+            }
+            renderOptions(searchInput.value);
+            openDropdown();
+            syncClearButton();
+        });
+
+        searchInput.addEventListener('keydown', (e) => {
+            const optionEls = dropdown.querySelectorAll('.smart-select-option');
+            if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (!isOpen) {
+                    renderOptions(searchInput.value);
+                    openDropdown();
+                }
+                activeIndex = Math.min(optionEls.length - 1, activeIndex + 1);
+                optionEls.forEach((el, i) => el.classList.toggle('is-active', i === activeIndex));
+                optionEls[activeIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                activeIndex = Math.max(0, activeIndex - 1);
+                optionEls.forEach((el, i) => el.classList.toggle('is-active', i === activeIndex));
+                optionEls[activeIndex]?.scrollIntoView({ block: 'nearest' });
+            } else if (e.key === 'Enter' && isOpen) {
+                e.preventDefault();
+                const targetIdx = activeIndex >= 0 ? activeIndex : (currentFiltered.length > 1 ? 1 : 0);
+                selectAirport(currentFiltered[targetIdx] || null);
+            } else if (e.key === 'Escape') {
+                closeDropdown(true);
+            }
+        });
+
+        // الإغلاق عند النقر خارج المكون فقط (يسمح بالتمرير والبحث بسلاسة)
+        document.addEventListener('mousedown', (e) => {
+            if (isOpen && !wrapEl.contains(e.target)) {
+                closeDropdown(true);
+            }
+        });
+
+        if (caretBtn) {
+            caretBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (isOpen) {
+                    closeDropdown(true);
+                } else {
+                    searchInput.focus();
+                    renderOptions('');
+                    openDropdown();
+                }
+            });
+        }
+
+        if (clearBtn) {
+            clearBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                selectAirport(null);
+                searchInput.focus();
+                renderOptions('');
+                openDropdown();
+            });
+        }
+    }
 
     // إظهار أو إخفاء حقل تاريخ العودة حسب نوع الرحلة
     function toggleReturnDateField() {
@@ -1129,6 +1414,24 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        initSearchableAirportSelect({
+            wrapId: 'originSelectWrap',
+            hiddenId: 'origin',
+            inputId: 'originSearchInput',
+            dropdownId: 'originDropdown',
+            clearBtnId: 'originClearBtn',
+            caretBtnId: 'originCaretBtn',
+            defaultAllLabel: 'كل مطارات الإقلاع (الكل)'
+        });
+        initSearchableAirportSelect({
+            wrapId: 'destinationSelectWrap',
+            hiddenId: 'destination',
+            inputId: 'destinationSearchInput',
+            dropdownId: 'destinationDropdown',
+            clearBtnId: 'destinationClearBtn',
+            caretBtnId: 'destinationCaretBtn',
+            defaultAllLabel: 'كل الوجهات (الكل)'
+        });
         onFlightSelectionChange();
         <% if (typeof search !== 'undefined' && search && search.departure_date) { %>
             filterByMatrixDate('<%= search.departure_date %>');

@@ -974,10 +974,12 @@
     const hideTransit = document.getElementById('chkHideTransitVisas')?.checked || false;
 
     document.querySelectorAll('.trip-card').forEach(card => {
-      const flightDataStr = card.getAttribute('data-flight-raw');
-      if (!flightDataStr) return;
+      const fid = card.getAttribute('data-flight-id');
+      const flight = (fid && window.FLIGHTS_BY_ID && window.FLIGHTS_BY_ID[fid])
+        ? window.FLIGHTS_BY_ID[fid]
+        : null;
+      if (!flight) return;
       try {
-        const flight = JSON.parse(flightDataStr);
         const comp = reevaluateFlightCompliance(flight, exemptions);
 
         const badgeEl = card.querySelector('.visa-compliance-badge');

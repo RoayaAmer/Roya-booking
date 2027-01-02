@@ -6,6 +6,7 @@ const ProviderModel = require('../models/provider.model');
 const FlightModel = require('../models/flight.model');
 const BookingModel = require('../models/booking.model');
 const PassengerModel = require('../models/passenger.model');
+const AirportModel = require('../models/airport.model');
 const NotificationService = require('../services/notification.service');
 const { evaluateCompliance } = require('../services/visaGuard');
 
@@ -141,7 +142,10 @@ const ClientController = {
       }
 
       const isRoundTrip = trip_type === 'round_trip';
-      const providers = await ProviderModel.getActiveProviders();
+      const [providers, airports] = await Promise.all([
+        ProviderModel.getActiveProviders(),
+        AirportModel.getAll()
+      ]);
 
       if (isRoundTrip) {
         // رحلات الذهاب ورحلات العودة بنافذة مرنة وتقييم مخاطر التأشيرة
@@ -175,6 +179,7 @@ const ClientController = {
           returnFlights,
           flights: outboundFlights,
           providers,
+          airports,
           priceMatrix,
           returnPriceMatrix,
           search: {
@@ -213,6 +218,7 @@ const ClientController = {
           outboundFlights: flights,
           returnFlights: [],
           providers,
+          airports,
           priceMatrix,
           search: {
             origin,

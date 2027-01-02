@@ -1,12 +1,22 @@
 // seed-bulk.js
 // سكريبت توليد بيانات ضخمة وواقعية لجميع مكونات منظومة رؤيا لحجوزات الطيران
-// يشمل: 6 شركات طيران، 16 طائرة، 20 مستخدم، 60+ رحلة جوية مجدولة، 25+ حجز تذكرة وكشوفات ركاب ونزاعات
+// يغطي كافة شركات الطيران (6) وكافة المطارات (17) يومياً لمدة 32 يوماً قادمة (حتى الشهر القادم)
+// مع تضمين مسارات مباشرة ومسارات ترانزيت متنوعة لاختبار الفلترة والخريطة وحارس التأشيرات
 
+const fs = require('fs');
+const path = require('path');
 const db = require('./db');
 const bcrypt = require('bcryptjs');
 
 async function seedBulkData() {
-    // 1. تفريغ الجداول مع إعادة ضبط الترقيم التلقائي
+    // التأكد من تطبيق ترحيل المطارات وقواعد التأشيرات أولاً
+    const migrationSql = fs.readFileSync(
+        path.join(__dirname, 'db', 'migrations', '002_visa_guard_and_map.sql'),
+        'utf8'
+    );
+    await db.query(migrationSql);
+
+    // 1. تفريغ الجداول التشغيلية مع إعادة ضبط الترقيم التلقائي
     await db.query(`
         TRUNCATE TABLE disputes, passengers, bookings, flights, aircrafts, users, providers RESTART IDENTITY CASCADE;
     `);
@@ -39,32 +49,26 @@ async function seedBulkData() {
     const airRes = await db.query(`
         INSERT INTO aircrafts (provider_id, registration_code, model_name, economy_seats, business_seats)
         VALUES 
-        -- أسطول الخطوط الإفريقية (8U)
         ($1, '5A-ONA', 'Airbus A320-200 (نيرفانا)', 120, 16),
         ($1, '5A-ONB', 'Airbus A320-200 (صبراتة)', 126, 12),
         ($1, '5A-ONR', 'Airbus A330-200 (عريضة البدن - المتوسط)', 220, 30),
         ($1, '5A-ONE', 'Airbus A321neo (طبرق الحديثة)', 156, 16),
 
-        -- أسطول الخطوط الليبية (LN)
         ($2, '5A-LAA', 'Airbus A320-200 (الفتح)', 120, 16),
         ($2, '5A-LAB', 'Airbus A320-200 (أوجلة)', 120, 16),
         ($2, '5A-LAR', 'Airbus A330-200 (عروس البحر)', 210, 24),
         ($2, '5A-CRJ', 'Bombardier CRJ-900 (غدامس)', 74, 6),
 
-        -- أسطول برنيق للطيران (NB)
         ($3, '5A-BRA', 'Airbus A320-200 (بنغازي الحبيبة)', 132, 12),
         ($3, '5A-BRB', 'Airbus A320-200 (الجبل الأخضر)', 132, 12),
         ($3, '5A-BRC', 'Airbus A321-200 (طلميثة)', 160, 16),
 
-        -- أسطول طيران البراق (UZ)
         ($4, '5A-BQA', 'Boeing 737-800 (الصحراء الليبية)', 144, 16),
         ($4, '5A-BQB', 'Boeing 737-800 (الشروق)', 144, 16),
 
-        -- أسطول الأجنحة الليبية (YL)
         ($5, '5A-WLA', 'Airbus A319-100 (المعمار)', 112, 8),
         ($5, '5A-WLB', 'Airbus A319-100 (الواحة)', 112, 8),
 
-        -- أسطول طيران العالمية (5S)
         ($6, '5A-GLA', 'Airbus A320-200 (ذات العماد)', 126, 12)
         RETURNING id, registration_code;
     `, [p['8U'], p['LN'], p['NB'], p['UZ'], p['YL'], p['5S']]);
@@ -77,174 +81,208 @@ async function seedBulkData() {
     // ==========================================
     // 4. المستخدمون (مدير نظام، مسؤولو الشركات، مسافرون)
     // ==========================================
-    // أ. مدير النظام العام
     await db.query(`
-        INSERT INTO users (name, email, password, phone, role) 
-        VALUES ('أحمد الفرجاني (المشرف العام للملاحة)', 'admin@roya.com', $1, '0919988776', 'admin')
+        INSERT INTO users (name, email, password, phone, role, passport_country) 
+        VALUES ('أحمد الفرجاني (المشرف العام للملاحة)', 'admin@roya.com', $1, '0919988776', 'admin', 'LY')
     `, [defaultPassword]);
 
-    // ب. مسؤولو شركات الطيران
     await db.query(`
-        INSERT INTO users (provider_id, name, email, password, phone, role) 
+        INSERT INTO users (provider_id, name, email, password, phone, role, passport_country) 
         VALUES 
-        ($1, 'كابتن طارق الزوي (عمليات الإفريقية)', 'provider@roya.com', $7, '0922334455', 'provider'),
-        ($2, 'كابتن عصام التاجوري (عمليات الليبية)', 'libyan_ops@roya.com', $7, '0913344556', 'provider'),
-        ($3, 'م. مفتاح الورفلي (عمليات برنيق)', 'berniq_ops@roya.com', $7, '0925566778', 'provider'),
-        ($4, 'كابتن سالم الشريف (عمليات البراق)', 'buraq_ops@roya.com', $7, '0917788990', 'provider'),
-        ($5, 'م. أسامة المقريف (عمليات الأجنحة)', 'wings_ops@roya.com', $7, '0928899001', 'provider'),
-        ($6, 'كابتن يونس الدوكالي (عمليات العالمية)', 'global_ops@roya.com', $7, '0914455667', 'provider')
+        ($1, 'كابتن طارق الزوي (عمليات الإفريقية)', 'provider@roya.com', $7, '0922334455', 'provider', 'LY'),
+        ($2, 'كابتن عصام التاجوري (عمليات الليبية)', 'libyan_ops@roya.com', $7, '0913344556', 'provider', 'LY'),
+        ($3, 'م. مفتاح الورفلي (عمليات برنيق)', 'berniq_ops@roya.com', $7, '0925566778', 'provider', 'LY'),
+        ($4, 'كابتن سالم الشريف (عمليات البراق)', 'buraq_ops@roya.com', $7, '0917788990', 'provider', 'LY'),
+        ($5, 'م. أسامة المقريف (عمليات الأجنحة)', 'wings_ops@roya.com', $7, '0928899001', 'provider', 'LY'),
+        ($6, 'كابتن يونس الدوكالي (عمليات العالمية)', 'global_ops@roya.com', $7, '0914455667', 'provider', 'LY')
     `, [p['8U'], p['LN'], p['NB'], p['UZ'], p['YL'], p['5S'], defaultPassword]);
 
-    // ج. المسافرون والعملاء المتنوعون
     const clientRes = await db.query(`
-        INSERT INTO users (name, email, password, phone, passport_number, role) 
+        INSERT INTO users (name, email, password, phone, passport_number, role, passport_country, passport_expiry) 
         VALUES 
-        ('سارة المنصوري', 'client@roya.com', $1, '0912345678', 'LBA1092834', 'client'),
-        ('محمد عبد الله الورفلي', 'mohammed.w@gmail.com', $1, '0925123456', 'LBA2049182', 'client'),
-        ('فاطمة الزهراء المقرحي', 'fatima.m@yahoo.com', $1, '0914892301', 'LBA3109283', 'client'),
-        ('عمر المهدي السويحلي', 'omar.swehli@outlook.com', $1, '0926712390', 'LBA4918203', 'client'),
-        ('خديجة نوري بن عثمان', 'khadija.o@gmail.com', $1, '0913984512', 'LBA5019284', 'client'),
-        ('مصطفى كمال الترهوني', 'mustafa.t@gmail.com', $1, '0927819203', 'LBA6192840', 'client'),
-        ('هدى إبراهيم الزنتاني', 'huda.z@yahoo.com', $1, '0918823901', 'LBA7203941', 'client'),
-        ('طارق محمود الفيتوري', 'tariq.f@gmail.com', $1, '0929910293', 'LBA8392019', 'client'),
-        ('أسماء سالم القذافي', 'asma.s@outlook.com', $1, '0915678129', 'LBA9401928', 'client'),
-        ('وليد بشير الكاتب', 'waleed.k@gmail.com', $1, '0924401928', 'LBA1592034', 'client'),
-        ('مروة مصباح البرعصي', 'marwa.b@gmail.com', $1, '0917719283', 'LBA2601948', 'client'),
-        ('أيمن جابر الشريف', 'ayman.j@yahoo.com', $1, '0923301928', 'LBA3719204', 'client')
+        ('سارة المنصوري', 'client@roya.com', $1, '0912345678', 'LBA1092834', 'client', 'LY', CURRENT_DATE + INTERVAL '3 years'),
+        ('محمد عبد الله الورفلي', 'mohammed.w@gmail.com', $1, '0925123456', 'LBA2049182', 'client', 'LY', CURRENT_DATE + INTERVAL '2 years'),
+        ('فاطمة الزهراء المقرحي', 'fatima.m@yahoo.com', $1, '0914892301', 'LBA3109283', 'client', 'LY', CURRENT_DATE + INTERVAL '4 years'),
+        ('عمر المهدي السويحلي', 'omar.swehli@outlook.com', $1, '0926712390', 'LBA4918203', 'client', 'LY', CURRENT_DATE + INTERVAL '1 year'),
+        ('خديجة نوري بن عثمان', 'khadija.o@gmail.com', $1, '0913984512', 'LBA5019284', 'client', 'LY', CURRENT_DATE + INTERVAL '3 years'),
+        ('مصطفى كمال الترهوني', 'mustafa.t@gmail.com', $1, '0927819203', 'LBA6192840', 'client', 'LY', CURRENT_DATE + INTERVAL '2 years'),
+        ('هدى إبراهيم الزنتاني', 'huda.z@yahoo.com', $1, '0918823901', 'LBA7203941', 'client', 'LY', CURRENT_DATE + INTERVAL '5 years'),
+        ('طارق محمود الفيتوري', 'tariq.f@gmail.com', $1, '0929910293', 'LBA8392019', 'client', 'LY', CURRENT_DATE + INTERVAL '2 years'),
+        ('أسماء سالم القذافي', 'asma.s@outlook.com', $1, '0915678129', 'LBA9401928', 'client', 'LY', CURRENT_DATE + INTERVAL '3 years'),
+        ('وليد بشير الكاتب', 'waleed.k@gmail.com', $1, '0924401928', 'LBA1592034', 'client', 'LY', CURRENT_DATE + INTERVAL '4 years'),
+        ('مروة مصباح البرعصي', 'marwa.b@gmail.com', $1, '0917719283', 'LBA2601948', 'client', 'LY', CURRENT_DATE + INTERVAL '2 years'),
+        ('أيمن جابر الشريف', 'ayman.j@yahoo.com', $1, '0923301928', 'LBA3719204', 'client', 'LY', CURRENT_DATE + INTERVAL '3 years')
         RETURNING id, name;
     `, [defaultPassword]);
 
     const clients = clientRes.rows;
 
-    // ==========================================
-    // 5. جدول الرحلات الجوية الضخمة (60+ رحلة متنوعة)
-    // تغطي: المحلي والدولي، الذهاب والعودة، مع نافذة تواريخ متسلسلة لخدمة Price Matrix والشفافية السعرية
-    // ==========================================
+    // جلب بيانات المطارات من قاعدة البيانات لبناء الأسماء الكاملة تلقائياً
+    const airportsRes = await db.query('SELECT * FROM airports');
+    const aptMap = {};
+    airportsRes.rows.forEach(a => {
+        aptMap[a.iata_code] = a;
+    });
 
-    // قائمة مسارات الطيران الواقعية مع الأسعار الشفافة
-    const flightTemplates = [
-        // 1. طرابلس (MJI) <-> القاهرة (CAI)
-        { prov: '8U', ac: '5A-ONA', num: '8U-202', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 420.00, biz: 820.00, daysOffset: 1, time: '08:00', dur: 3 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-204', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 390.00, biz: 790.00, daysOffset: 2, time: '14:30', dur: 3 },
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-202', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 350.00, biz: 720.00, daysOffset: 0, time: '10:15', dur: 3 }, // الأرخص اليوم
-        { prov: '8U', ac: '5A-ONA', num: '8U-206', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 370.00, biz: 750.00, daysOffset: 1, time: '09:00', dur: 3 },
-        { prov: 'YL', ac: '5A-WLA', num: 'YL-204', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 440.00, biz: 860.00, daysOffset: 2, time: '16:00', dur: 3 },
-        { prov: '8U', ac: '5A-ONE', num: '8U-208', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 410.00, biz: 810.00, daysOffset: 3, time: '11:45', dur: 3 },
-        { prov: 'LN', ac: '5A-LAB', num: 'LN-206', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار القاهرة الدولي (CAI)', eco: 460.00, biz: 900.00, daysOffset: 4, time: '13:00', dur: 3 },
-
-        // رحلات العودة القاهرة <-> طرابلس
-        { prov: '8U', ac: '5A-ONA', num: '8U-203', from: 'مطار القاهرة الدولي (CAI)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 420.00, biz: 820.00, daysOffset: 3, time: '13:00', dur: 3 },
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-203', from: 'مطار القاهرة الدولي (CAI)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 350.00, biz: 720.00, daysOffset: 5, time: '15:30', dur: 3 },
-        { prov: '8U', ac: '5A-ONE', num: '8U-207', from: 'مطار القاهرة الدولي (CAI)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 410.00, biz: 810.00, daysOffset: 7, time: '17:00', dur: 3 },
-
-        // 2. طرابلس (MJI) <-> تونس قرطاج (TUN)
-        { prov: 'YL', ac: '5A-WLA', num: 'YL-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 280.00, biz: 520.00, daysOffset: 1, time: '09:00', dur: 1 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-102', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 240.00, biz: 480.00, daysOffset: 2, time: '11:00', dur: 1 }, // الأرخص اليوم
-        { prov: 'LN', ac: '5A-CRJ', num: 'LN-104', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 260.00, biz: 500.00, daysOffset: 1, time: '15:00', dur: 1 },
-        { prov: 'UZ', ac: '5A-BQA', num: 'UZ-106', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 290.00, biz: 550.00, daysOffset: 2, time: '18:30', dur: 1 },
-        { prov: 'YL', ac: '5A-WLB', num: 'YL-108', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار تونس قرطاج الدولي (TUN)', eco: 270.00, biz: 510.00, daysOffset: 3, time: '08:30', dur: 1 },
-
-        // عودة تونس <-> طرابلس
-        { prov: '8U', ac: '5A-ONB', num: '8U-103', from: 'مطار تونس قرطاج الدولي (TUN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 240.00, biz: 480.00, daysOffset: 3, time: '14:00', dur: 1 },
-        { prov: 'LN', ac: '5A-CRJ', num: 'LN-105', from: 'مطار تونس قرطاج الدولي (TUN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 260.00, biz: 500.00, daysOffset: 5, time: '18:00', dur: 1 },
-
-        // 3. طرابلس (MJI) <-> إسطنبول (IST)
-        { prov: '8U', ac: '5A-ONR', num: '8U-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 650.00, biz: 1350.00, daysOffset: 1, time: '10:00', dur: 4 },
-        { prov: 'NB', ac: '5A-BRC', num: 'NB-504', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 590.00, biz: 1250.00, daysOffset: 0, time: '12:00', dur: 4 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 580.00, biz: 1200.00, daysOffset: 1, time: '09:30', dur: 4 }, // الأرخص
-        { prov: '8U', ac: '5A-ONE', num: '8U-506', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 680.00, biz: 1400.00, daysOffset: 3, time: '14:00', dur: 4 },
-        { prov: '5S', ac: '5A-GLA', num: '5S-502', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار إسطنبول الدولي (IST)', eco: 620.00, biz: 1290.00, daysOffset: 4, time: '11:00', dur: 4 },
-
-        // عودة إسطنبول <-> طرابلس
-        { prov: 'NB', ac: '5A-BRC', num: 'NB-505', from: 'مطار إسطنبول الدولي (IST)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 590.00, biz: 1250.00, daysOffset: 4, time: '18:00', dur: 4 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-503', from: 'مطار إسطنبول الدولي (IST)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 580.00, biz: 1200.00, daysOffset: 6, time: '16:00', dur: 4 },
-
-        // 4. طرابلس (MJI) <-> دبي (DXB)
-        { prov: '8U', ac: '5A-ONR', num: '8U-708', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار دبي الدولي (DXB)', eco: 720.00, biz: 1450.00, daysOffset: 0, time: '07:00', dur: 5 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-708', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار دبي الدولي (DXB)', eco: 680.00, biz: 1380.00, daysOffset: 2, time: '08:30', dur: 5 },
-        { prov: '8U', ac: '5A-ONR', num: '8U-710', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار دبي الدولي (DXB)', eco: 750.00, biz: 1500.00, daysOffset: 5, time: '07:00', dur: 5 },
-
-        // عودة دبي <-> طرابلس
-        { prov: '8U', ac: '5A-ONR', num: '8U-709', from: 'مطار دبي الدولي (DXB)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 720.00, biz: 1450.00, daysOffset: 5, time: '15:00', dur: 5 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-709', from: 'مطار دبي الدولي (DXB)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 680.00, biz: 1380.00, daysOffset: 8, time: '16:30', dur: 5 },
-
-        // 5. طرابلس (MJI) <-> بنغازي بنينا (BEN) - رحلات داخلية مكثفة
-        { prov: '8U', ac: '5A-ONA', num: '8U-010', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: 1, time: '07:30', dur: 1 },
-        { prov: 'NB', ac: '5A-BRA', num: 'NB-012', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 160.00, biz: 350.00, daysOffset: 0, time: '09:00', dur: 1 }, // الأرخص
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-014', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: 0, time: '14:00', dur: 1 },
-        { prov: 'UZ', ac: '5A-BQA', num: 'UZ-016', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 190.00, biz: 400.00, daysOffset: 1, time: '10:30', dur: 1 },
-        { prov: 'NB', ac: '5A-BRB', num: 'NB-018', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 175.00, biz: 360.00, daysOffset: 2, time: '16:00', dur: 1 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-020', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار بنينا الدولي - بنغازي (BEN)', eco: 180.00, biz: 380.00, daysOffset: 3, time: '08:00', dur: 1 },
-
-        // عودة بنغازي <-> طرابلس
-        { prov: 'NB', ac: '5A-BRA', num: 'NB-013', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 160.00, biz: 350.00, daysOffset: 1, time: '12:00', dur: 1 },
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-015', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 180.00, biz: 380.00, daysOffset: 2, time: '17:00', dur: 1 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-021', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار معيتيقة الدولي - طرابلس (MJI)', eco: 180.00, biz: 380.00, daysOffset: 4, time: '11:00', dur: 1 },
-
-        // 6. بنغازي (BEN) <-> القاهرة (CAI)
-        { prov: 'NB', ac: '5A-BRB', num: 'NB-210', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار القاهرة الدولي (CAI)', eco: 380.00, biz: 780.00, daysOffset: 0, time: '10:00', dur: 2 },
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-212', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار القاهرة الدولي (CAI)', eco: 360.00, biz: 740.00, daysOffset: 1, time: '11:30', dur: 2 },
-        { prov: '8U', ac: '5A-ONB', num: '8U-214', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار القاهرة الدولي (CAI)', eco: 390.00, biz: 800.00, daysOffset: 3, time: '15:00', dur: 2 },
-
-        // 7. بنغازي (BEN) <-> إسطنبول (IST)
-        { prov: 'NB', ac: '5A-BRC', num: 'NB-510', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار إسطنبول الدولي (IST)', eco: 620.00, biz: 1280.00, daysOffset: 1, time: '09:00', dur: 3 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-512', from: 'مطار بنينا الدولي - بنغازي (BEN)', to: 'مطار إسطنبول الدولي (IST)', eco: 590.00, biz: 1220.00, daysOffset: 3, time: '13:00', dur: 3 },
-
-        // 8. مصراتة (MRA) <-> إسطنبول (IST)
-        { prov: '5S', ac: '5A-GLA', num: '5S-520', from: 'مطار مصراتة الدولي (MRA)', to: 'مطار إسطنبول الدولي (IST)', eco: 610.00, biz: 1250.00, daysOffset: 0, time: '11:00', dur: 4 },
-        { prov: '8U', ac: '5A-ONE', num: '8U-522', from: 'مطار مصراتة الدولي (MRA)', to: 'مطار إسطنبول الدولي (IST)', eco: 640.00, biz: 1300.00, daysOffset: 2, time: '14:30', dur: 4 },
-
-        // 9. طرابلس (MJI) <-> جدة (JED) - رحلات العمرة والزيارة
-        { prov: '8U', ac: '5A-ONR', num: '8U-802', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار الملك عبد العزيز الدولي - جدة (JED)', eco: 850.00, biz: 1750.00, daysOffset: 1, time: '06:00', dur: 4 },
-        { prov: 'LN', ac: '5A-LAR', num: 'LN-804', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار الملك عبد العزيز الدولي - جدة (JED)', eco: 820.00, biz: 1690.00, daysOffset: 3, time: '08:00', dur: 4 },
-
-        // 10. طرابلس (MJI) <-> سبها (SEB) - الجنوب الليبي
-        { prov: 'LN', ac: '5A-CRJ', num: 'LN-030', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار سبها الدولي (SEB)', eco: 150.00, biz: 320.00, daysOffset: 0, time: '08:00', dur: 1 },
-        { prov: '8U', ac: '5A-ONA', num: '8U-032', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار سبها الدولي (SEB)', eco: 140.00, biz: 300.00, daysOffset: 2, time: '09:30', dur: 1 },
-
-        // 11. طرابلس (MJI) <-> الإسكندرية برج العرب (HBE)
-        { prov: '8U', ac: '5A-ONA', num: '8U-250', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار برج العرب - الإسكندرية (HBE)', eco: 380.00, biz: 760.00, daysOffset: 1, time: '11:00', dur: 2 },
-        { prov: 'NB', ac: '5A-BRA', num: 'NB-252', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار برج العرب - الإسكندرية (HBE)', eco: 360.00, biz: 720.00, daysOffset: 3, time: '14:00', dur: 2 },
-
-        // 12. طرابلس (MJI) <-> عمان الأردن (AMM)
-        { prov: '8U', ac: '5A-ONE', num: '8U-602', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار عمان الملكة علياء الدولي (AMM)', eco: 590.00, biz: 1180.00, daysOffset: 2, time: '10:00', dur: 3 },
-        { prov: 'LN', ac: '5A-LAA', num: 'LN-604', from: 'مطار معيتيقة الدولي - طرابلس (MJI)', to: 'مطار عمان الملكة علياء الدولي (AMM)', eco: 570.00, biz: 1140.00, daysOffset: 5, time: '11:30', dur: 3 }
-    ];
-
-    const insertedFlights = [];
-
-    for (const t of flightTemplates) {
-        const providerId = p[t.prov];
-        const aircraftId = ac[t.ac];
-
-        // احتساب الشفافية السعرية التامة (Anti-Drip Pricing breakdown)
-        const base = parseFloat((t.eco * 0.70).toFixed(2));
-        const tax = parseFloat((t.eco * 0.15).toFixed(2));
-        const baggage = parseFloat((t.eco * 0.10).toFixed(2));
-        const service = parseFloat((t.eco * 0.05).toFixed(2));
-
-        const res = await db.query(`
-            INSERT INTO flights (
-                provider_id, aircraft_id, flight_number, trip_type,
-                origin_airport, destination_airport, departure_time, arrival_time,
-                economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
-                economy_available_seats, business_available_seats, baggage_allowance, status
-            ) VALUES (
-                $1, $2, $3, 'one_way', $4, $5,
-                (CURRENT_DATE + INTERVAL '${t.daysOffset} days' + TIME '${t.time}'),
-                (CURRENT_DATE + INTERVAL '${t.daysOffset} days' + TIME '${t.time}' + INTERVAL '${t.dur} hours'),
-                $6, $7, $8, $9, $10, $11, 120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
-            ) RETURNING id, flight_number, economy_price, base_fare, taxes, baggage_fee, service_fee, departure_time;
-        `, [providerId, aircraftId, t.num, t.from, t.to, t.eco, t.biz, base, tax, baggage, service]);
-
-        insertedFlights.push(res.rows[0]);
+    function airportFullLabel(code) {
+        const a = aptMap[code];
+        return a ? `${a.airport_name} - ${a.city_name} (${a.iata_code})` : code;
     }
 
     // ==========================================
-    // 6. الحجوزات والتذاكر الواقعية (25+ حجز تذكرة)
-    // تشمل: مؤكدة، ملغاة، ونزاعات لحالات واقعية
+    // 5. مصفوفة مسارات شاملة لكل الشركات ولكل الـ 17 مطاراً (مباشر + ترانزيت)
+    // تُكرر يومياً لمدة 32 يوماً قادمة (حتى الشهر القادم)
     // ==========================================
+    const providerAircrafts = {
+        '8U': ['5A-ONA', '5A-ONB', '5A-ONR', '5A-ONE'],
+        'LN': ['5A-LAA', '5A-LAB', '5A-LAR', '5A-CRJ'],
+        'NB': ['5A-BRA', '5A-BRB', '5A-BRC'],
+        'UZ': ['5A-BQA', '5A-BQB'],
+        'YL': ['5A-WLA', '5A-WLB'],
+        '5S': ['5A-GLA']
+    };
 
+    const routeCatalog = [
+        // --- مسارات داخلية ليبية ---
+        { orig: 'MJI', dest: 'BEN', trans: null, lay: 0, self: false, dur: 1.5, eco: 175, biz: 360, provs: ['8U', 'LN', 'NB', 'UZ'], time: '07:30' },
+        { orig: 'BEN', dest: 'MJI', trans: null, lay: 0, self: false, dur: 1.5, eco: 175, biz: 360, provs: ['NB', 'LN', '8U', 'UZ'], time: '11:00' },
+        { orig: 'MJI', dest: 'SEB', trans: null, lay: 0, self: false, dur: 1.5, eco: 150, biz: 310, provs: ['LN', '8U', 'UZ'], time: '08:15' },
+        { orig: 'SEB', dest: 'MJI', trans: null, lay: 0, self: false, dur: 1.5, eco: 150, biz: 310, provs: ['8U', 'LN'], time: '11:30' },
+        { orig: 'MJI', dest: 'MRA', trans: null, lay: 0, self: false, dur: 1, eco: 130, biz: 280, provs: ['5S', 'YL'], time: '09:00' },
+        { orig: 'MRA', dest: 'BEN', trans: null, lay: 0, self: false, dur: 1.5, eco: 165, biz: 340, provs: ['5S', 'NB'], time: '13:00' },
+        { orig: 'BEN', dest: 'SEB', trans: 'MJI', lay: 2.0, self: false, dur: 4.5, eco: 280, biz: 560, provs: ['LN', '8U'], time: '10:00' },
+
+        // --- مسارات مغاربية ومصرية ---
+        { orig: 'MJI', dest: 'TUN', trans: null, lay: 0, self: false, dur: 1.2, eco: 260, biz: 520, provs: ['YL', '8U', 'LN', 'UZ'], time: '09:30' },
+        { orig: 'TUN', dest: 'MJI', trans: null, lay: 0, self: false, dur: 1.2, eco: 260, biz: 520, provs: ['8U', 'YL', 'LN'], time: '14:00' },
+        { orig: 'BEN', dest: 'TUN', trans: null, lay: 0, self: false, dur: 2, eco: 330, biz: 640, provs: ['NB', 'LN'], time: '10:30' },
+        { orig: 'MRA', dest: 'TUN', trans: null, lay: 0, self: false, dur: 1.3, eco: 255, biz: 500, provs: ['5S', 'YL'], time: '15:00' },
+
+        { orig: 'MJI', dest: 'CAI', trans: null, lay: 0, self: false, dur: 3, eco: 390, biz: 780, provs: ['8U', 'LN', 'YL', 'NB'], time: '08:00' },
+        { orig: 'CAI', dest: 'MJI', trans: null, lay: 0, self: false, dur: 3, eco: 390, biz: 780, provs: ['LN', '8U', 'YL'], time: '13:30' },
+        { orig: 'BEN', dest: 'CAI', trans: null, lay: 0, self: false, dur: 2.2, eco: 360, biz: 740, provs: ['NB', 'LN', '8U'], time: '10:00' },
+        { orig: 'CAI', dest: 'BEN', trans: null, lay: 0, self: false, dur: 2.2, eco: 360, biz: 740, provs: ['LN', 'NB'], time: '15:00' },
+        { orig: 'MRA', dest: 'CAI', trans: null, lay: 0, self: false, dur: 2.8, eco: 400, biz: 800, provs: ['5S', '8U'], time: '12:00' },
+        { orig: 'MJI', dest: 'HBE', trans: null, lay: 0, self: false, dur: 2.5, eco: 370, biz: 740, provs: ['8U', 'NB', 'UZ'], time: '11:15' },
+        { orig: 'HBE', dest: 'MJI', trans: null, lay: 0, self: false, dur: 2.5, eco: 370, biz: 740, provs: ['NB', '8U'], time: '15:45' },
+
+        // --- مسارات تركيا والشرق الأوسط ---
+        { orig: 'MJI', dest: 'IST', trans: null, lay: 0, self: false, dur: 3.5, eco: 620, biz: 1280, provs: ['8U', 'LN', 'NB', '5S', 'YL', 'UZ'], time: '10:00' },
+        { orig: 'IST', dest: 'MJI', trans: null, lay: 0, self: false, dur: 3.5, eco: 620, biz: 1280, provs: ['NB', '8U', 'LN', '5S'], time: '16:30' },
+        { orig: 'BEN', dest: 'IST', trans: null, lay: 0, self: false, dur: 3, eco: 590, biz: 1220, provs: ['NB', 'LN'], time: '09:45' },
+        { orig: 'MRA', dest: 'IST', trans: null, lay: 0, self: false, dur: 3.5, eco: 610, biz: 1250, provs: ['5S', '8U'], time: '11:00' },
+
+        { orig: 'MJI', dest: 'DXB', trans: null, lay: 0, self: false, dur: 5.5, eco: 710, biz: 1450, provs: ['8U', 'LN'], time: '07:00' },
+        { orig: 'DXB', dest: 'MJI', trans: null, lay: 0, self: false, dur: 5.5, eco: 710, biz: 1450, provs: ['8U', 'LN'], time: '15:30' },
+        { orig: 'BEN', dest: 'DXB', trans: 'CAI', lay: 2.5, self: false, dur: 8.5, eco: 780, biz: 1580, provs: ['NB', 'LN'], time: '09:00' },
+
+        { orig: 'MJI', dest: 'AMM', trans: null, lay: 0, self: false, dur: 3.2, eco: 570, biz: 1150, provs: ['8U', 'LN', 'UZ'], time: '10:15' },
+        { orig: 'AMM', dest: 'MJI', trans: null, lay: 0, self: false, dur: 3.2, eco: 570, biz: 1150, provs: ['LN', '8U'], time: '15:30' },
+        { orig: 'MJI', dest: 'JED', trans: null, lay: 0, self: false, dur: 4, eco: 830, biz: 1700, provs: ['8U', 'LN', 'NB', '5S'], time: '06:30' },
+        { orig: 'JED', dest: 'MJI', trans: null, lay: 0, self: false, dur: 4, eco: 830, biz: 1700, provs: ['8U', 'LN'], time: '14:00' },
+
+        // --- مسارات أوروبا وأمريكا الشمالية (مباشر + ترانزيت لتغطية كل حالات التأشيرات) ---
+        { orig: 'MJI', dest: 'FCO', trans: null, lay: 0, self: false, dur: 2, eco: 1380, biz: 2400, provs: ['YL', '8U'], time: '12:00' },
+        { orig: 'FCO', dest: 'MJI', trans: null, lay: 0, self: false, dur: 2, eco: 1380, biz: 2400, provs: ['YL', '8U'], time: '16:00' },
+
+        { orig: 'MJI', dest: 'FRA', trans: null, lay: 0, self: false, dur: 3.5, eco: 1490, biz: 2650, provs: ['8U', 'LN'], time: '08:30' },
+        { orig: 'FRA', dest: 'MJI', trans: null, lay: 0, self: false, dur: 3.5, eco: 1490, biz: 2650, provs: ['8U', 'LN'], time: '14:30' },
+
+        { orig: 'MJI', dest: 'CDG', trans: 'TUN', lay: 2.5, self: false, dur: 6.5, eco: 1420, biz: 2550, provs: ['YL', '8U'], time: '09:00' },
+        { orig: 'CDG', dest: 'MJI', trans: 'TUN', lay: 2.5, self: false, dur: 6.5, eco: 1420, biz: 2550, provs: ['YL', '8U'], time: '17:00' },
+
+        // MJI -> LHR بـ 3 سيناريوهات متنافسة (ATV ألمانيا / عبور آمن إسطنبول / ترانزيت ذاتي روما)
+        { orig: 'MJI', dest: 'LHR', trans: 'FRA', lay: 3.5, self: false, dur: 8, eco: 950, biz: 1850, provs: ['8U', 'LN'], time: '08:00' },
+        { orig: 'MJI', dest: 'LHR', trans: 'IST', lay: 4.0, self: false, dur: 9, eco: 1180, biz: 2150, provs: ['LN', 'NB'], time: '10:00' },
+        { orig: 'MJI', dest: 'LHR', trans: 'FCO', lay: 5.0, self: true, dur: 9, eco: 880, biz: 1650, provs: ['YL', '5S'], time: '09:15' },
+        { orig: 'LHR', dest: 'MJI', trans: 'IST', lay: 3.0, self: false, dur: 8.5, eco: 1160, biz: 2100, provs: ['LN', '8U'], time: '13:00' },
+        { orig: 'BEN', dest: 'LHR', trans: 'IST', lay: 3.5, self: false, dur: 8.5, eco: 1210, biz: 2200, provs: ['NB', 'LN'], time: '11:00' },
+
+        // نيويورك JFK وتورونتو YYZ
+        { orig: 'MJI', dest: 'JFK', trans: 'CDG', lay: 4.0, self: false, dur: 15, eco: 2800, biz: 5200, provs: ['8U'], time: '06:00' },
+        { orig: 'MJI', dest: 'JFK', trans: 'IST', lay: 4.5, self: false, dur: 16, eco: 2650, biz: 4900, provs: ['LN', 'NB'], time: '09:30' },
+        { orig: 'JFK', dest: 'MJI', trans: 'IST', lay: 4.0, self: false, dur: 15.5, eco: 2650, biz: 4900, provs: ['8U', 'LN'], time: '18:00' },
+        { orig: 'MJI', dest: 'YYZ', trans: 'IST', lay: 27.0, self: false, dur: 38, eco: 2450, biz: 4300, provs: ['8U', 'LN'], time: '07:00' },
+        { orig: 'YYZ', dest: 'MJI', trans: 'IST', lay: 5.0, self: false, dur: 16, eco: 2480, biz: 4350, provs: ['8U', 'LN'], time: '17:30' }
+    ];
+
+    const insertedFlights = [];
+    const DAYS_AHEAD = 32; // تغطية كل يوم لمدة 32 يوماً (حتى الشهر القادم)
+
+    for (let day = 0; day <= DAYS_AHEAD; day++) {
+        for (let rIdx = 0; rIdx < routeCatalog.length; rIdx++) {
+            const route = routeCatalog[rIdx];
+
+            // اختيار شركة طيران بالتناوب لكل يوم حتى تغطي كل الشركات جميع الوجهات
+            const provCode = route.provs[(day + rIdx) % route.provs.length];
+            const providerId = p[provCode];
+            const acList = providerAircrafts[provCode];
+            const aircraftId = ac[acList[(day + rIdx) % acList.length]];
+
+            // لليوم الأول (day = 0)، نجدول بعد ساعة من الآن أو في أوقات متأخرة لتفادي مرور الوقت في اليوم نفسه
+            const flightNumber = `${provCode}-${String(day + 10).padStart(2, '0')}${String(rIdx + 1).padStart(2, '0')}`;
+
+            // تنويع بسيط في الأسعار عبر الأيام (±5% إلى ±12%) لكي تعمل مصفوفة الـ 7 أيام وتُظهر أياماً أرخص بوضوح
+            const dayPriceFactor = 1 + (((day + rIdx) % 5) - 2) * 0.04;
+            const ecoPrice = parseFloat((route.eco * dayPriceFactor).toFixed(2));
+            const bizPrice = parseFloat((route.biz * dayPriceFactor).toFixed(2));
+
+            const base = parseFloat((ecoPrice * 0.70).toFixed(2));
+            const tax = parseFloat((ecoPrice * 0.15).toFixed(2));
+            const baggage = parseFloat((ecoPrice * 0.10).toFixed(2));
+            const service = parseFloat((ecoPrice * 0.05).toFixed(2));
+
+            // إذا كان day === 0 نضيف +1 ساعة على NOW() إذا كان وقت الإقلاع القياسي قد مضى، وإلا نبني من CURRENT_DATE + day
+            const depExpr = day === 0
+                ? `GREATEST(NOW() + INTERVAL '${(rIdx % 6) + 1} hours', CURRENT_DATE + TIME '${route.time}')`
+                : `(CURRENT_DATE + INTERVAL '${day} days' + TIME '${route.time}')`;
+            const durMinutes = Math.round(route.dur * 60);
+
+            const res = await db.query(`
+                INSERT INTO flights (
+                    provider_id, aircraft_id, flight_number, trip_type,
+                    origin_airport, destination_airport, origin_iata, destination_iata,
+                    transit_iata, layover_hours, is_self_transfer,
+                    departure_time, arrival_time,
+                    economy_price, business_price, base_fare, taxes, baggage_fee, service_fee,
+                    economy_available_seats, business_available_seats, baggage_allowance, status
+                ) VALUES (
+                    $1, $2, $3, 'one_way',
+                    $4, $5, $6, $7,
+                    $8, $9, $10,
+                    ${depExpr},
+                    ${depExpr} + INTERVAL '${durMinutes} minutes',
+                    $11, $12, $13, $14, $15, $16,
+                    120, 16, '30 كجم مسجل + 7 كجم حقيبة يد', 'active'
+                ) RETURNING id, flight_number, economy_price;
+            `, [
+                providerId,
+                aircraftId,
+                flightNumber,
+                airportFullLabel(route.orig),
+                airportFullLabel(route.dest),
+                route.orig,
+                route.dest,
+                route.trans,
+                route.lay,
+                route.self,
+                ecoPrice,
+                bizPrice,
+                base,
+                tax,
+                baggage,
+                service
+            ]);
+
+            if (day <= 5) {
+                insertedFlights.push(res.rows[0]);
+            }
+        }
+    }
+
+    // ==========================================
+    // 6. الحجوزات والتذاكر الواقعية (25 حجزاً مع كشوفات الركاب والنزاعات)
+    // ==========================================
     const statuses = ['confirmed', 'confirmed', 'confirmed', 'confirmed', 'cancelled', 'disputed', 'resolved'];
     const pnrList = [
         'PNR-10928', 'PNR-29184', 'PNR-38192', 'PNR-49102', 'PNR-58190',
@@ -259,11 +297,10 @@ async function seedBulkData() {
         const client = clients[i % clients.length];
         const flight = insertedFlights[i % insertedFlights.length];
         const status = statuses[i % statuses.length];
-        const seats = (i % 3) + 1; // 1 إلى 3 مقاعد
+        const seats = (i % 3) + 1;
         const unitPrice = parseFloat(flight.economy_price);
         const totalPrice = (unitPrice * seats).toFixed(2);
 
-        // إنشاء الحجز
         const bRes = await db.query(`
             INSERT INTO bookings (
                 booking_reference, flight_id, client_id, trip_type, ticket_class,
@@ -274,18 +311,16 @@ async function seedBulkData() {
 
         const bookingId = bRes.rows[0].id;
 
-        // خصم المقاعد إن كان مؤكداً
         if (status === 'confirmed') {
             await db.query(`
                 UPDATE flights SET economy_available_seats = economy_available_seats - $1 WHERE id = $2
             `, [seats, flight.id]);
         }
 
-        // إنشاء سجلات الركاب والمقاعد
         for (let s = 0; s < seats; s++) {
             const seatNum = `E${Math.floor(1 + Math.random() * 25)}${String.fromCharCode(65 + s)}`;
             const pName = s === 0 ? client.name : `${client.name} (مرافق ${s + 1})`;
-            const pPass = s === 0 ? `LBA${Math.floor(1000000 + Math.random() * 9000000)}` : `LBA${Math.floor(1000000 + Math.random() * 9000000)}`;
+            const pPass = `LBA${Math.floor(1000000 + Math.random() * 9000000)}`;
 
             await db.query(`
                 INSERT INTO passengers (booking_id, flight_id, seat_number, ticket_class, full_name, passport_number, phone)
@@ -293,7 +328,6 @@ async function seedBulkData() {
             `, [bookingId, flight.id, seatNum, pName, pPass]);
         }
 
-        // إضافة سجل نزاع إن كانت حالة الحجز disputed أو resolved
         if (status === 'disputed') {
             await db.query(`
                 INSERT INTO disputes (booking_id, client_id, reason, admin_notes, status)
@@ -307,10 +341,10 @@ async function seedBulkData() {
         }
     }
 
-    console.log(`Bulk seed completed: ${insertedFlights.length} flights, ${pnrList.length} bookings.`);
+    const totalFlightsRes = await db.query('SELECT COUNT(*) FROM flights');
+    console.log(`Bulk seed completed: 6 airlines, 16 aircraft, 19 users, ${totalFlightsRes.rows[0].count} daily flights (33 days), ${pnrList.length} bookings.`);
 }
 
-// تنفيذ البذر مباشرة عند استدعاء السكريبت
 if (require.main === module) {
     seedBulkData()
         .then(() => {

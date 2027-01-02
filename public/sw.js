@@ -2,11 +2,10 @@
 // Service Worker لموقع رؤيا للطيران (Roya Flights PWA)
 // إدارة الكاش الثابت ومسارات الشبكة أولاً مع دعم العمل بدون إنترنت
 
-const CACHE_NAME = 'roya-flights-v2';
+const CACHE_NAME = 'roya-flights-v5';
 const STATIC_ASSETS = [
-  '/',
   '/offline.html',
-  '/css/style-rtl.css',
+  '/css/style-rtl.css?v=5',
   '/js/main.js',
   '/js/pwa.js',
   '/js/flight-map.js',
